@@ -1,4 +1,5 @@
 /.env
+/.vercel/
 /data/local/
 2020-Apr.csv
 2020-Apr.csv.gz

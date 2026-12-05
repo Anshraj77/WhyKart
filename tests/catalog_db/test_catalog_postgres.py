@@ -17,6 +17,7 @@ from sqlalchemy.pool import NullPool
 from backend.app import create_app
 from backend.catalog_load import load_catalog
 from backend.consumer import store_event
+from backend.hosted_catalog import HOSTED_SOURCE, hosted_products
 from backend.runtime import database
 
 
@@ -44,6 +45,19 @@ class CatalogPostgresTests(TestCase):
         with patch.dict(os.environ, {'DATABASE_URL': self.scoped_dsn}):
             self.engine = database()
         self.addCleanup(self.engine.dispose)
+
+    def test_hosted_import_is_repeatable_and_rejects_other_catalog_sources(self):
+        expected = len(list(hosted_products()))
+        self.assertEqual(load_catalog(None, self.scoped_dsn), expected)
+        self.assertEqual(load_catalog(None, self.scoped_dsn), expected)
+        with self.engine.begin() as connection:
+            sources = connection.execute(text('SELECT source, count(*) FROM products GROUP BY source')).all()
+            self.assertEqual(sources, [(HOSTED_SOURCE, expected)])
+            connection.execute(text("UPDATE products SET source='local-test' WHERE id=(SELECT min(id) FROM products)"))
+        with self.assertRaisesRegex(ValueError, 'separate database'):
+            load_catalog(None, self.scoped_dsn)
+        with self.engine.connect() as connection:
+            self.assertEqual(connection.exec_driver_sql('SELECT count(*) FROM products').scalar_one(), expected)
 
     def test_migrate_import_twice_and_roll_back_bad_record(self):
         engine = self.engine

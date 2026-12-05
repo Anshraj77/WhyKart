@@ -1,6 +1,6 @@
 FROM python:3.14.10-slim-trixie AS build
 RUN python -m venv /opt/whykart
-COPY backend/requirements.txt /tmp/whykart-requirements.txt
+COPY requirements.txt /tmp/whykart-requirements.txt
 RUN /opt/whykart/bin/pip install --no-cache-dir -r /tmp/whykart-requirements.txt
 
 FROM python:3.14.10-slim-trixie

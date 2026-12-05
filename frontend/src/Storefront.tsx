@@ -3,7 +3,7 @@ import { api, track, type MarketPreview, type Page, type Product } from './api';
 import { CategoryArtwork, ProductImage, productTitle } from './ProductMedia';
 import { HeroCarousel } from './HeroCarousel';
 import { openProduct, ProductRail, useShopping } from './MarketplaceUI';
-import { departmentLabel, historyKey, productOffers, readStored } from './shop';
+import { departmentLabel, historyKey, hostedDemo, productOffers, readStored } from './shop';
 import discoveryPhoto from './catalog-art/discovery-studio.jpg';
 
 export const departmentArtwork: Record<string, string> = {
@@ -133,7 +133,7 @@ export function Storefront({ startingAmount, signedIn, market, marketError, hide
   const featuredOffer = market?.offers.find((offer) => offer.expires_on);
   const dealItems = featuredOffer ? (market?.collections.flatMap((shelf) => shelf.items) || [])
     .filter((item) => productOffers(item, market).some((offer) => offer.id === featuredOffer.id)) : [];
-  return <>
+  const discovery = <>
     <DiscoveryIntro signedIn={signedIn} />
     <div className="home-discovery">
       {signedIn
@@ -149,6 +149,11 @@ export function Storefront({ startingAmount, signedIn, market, marketError, hide
           href="/login?continue=%2F" actionLabel="Personalize your picks" compact /> : null}
       <ProductRail title="Recently viewed" items={viewed} hide={hide} compact />
     </div>
+  </>;
+  if (hostedDemo) return <>{discovery}<ProductRail title="Demo picks under ₹1,000"
+    items={budgetPicks || []} hide={hide} href="/offers" />{children}</>;
+
+  return <>{discovery}
     <section className="home-promotions" aria-labelledby="home-promotions-title">
       <h2 className="storefront-section-title" id="home-promotions-title">Offers and launches</h2>
       <HeroCarousel startingAmount={startingAmount} market={market} signedIn={signedIn} />

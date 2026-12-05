@@ -11,7 +11,7 @@ import { ProductDetail } from './ProductDetail';
 import { CategoryArtwork } from './ProductMedia';
 import { MyAlgorithm } from './shopper-controls/ShopperControls';
 import { departmentArtwork, Storefront } from './Storefront';
-import { catalogUrl, defaultLocation, departmentLabel, readStored, writeStored, type CatalogFilters, type DeliveryLocation } from './shop';
+import { catalogUrl, defaultLocation, departmentLabel, hostedDemo, readStored, writeStored, type CatalogFilters, type DeliveryLocation } from './shop';
 import './site.css';
 import './marketplace.css';
 import './Storefront.css';
@@ -79,11 +79,11 @@ function DepartmentNav({ filters, departments, page }: {
       <a className="department-offers" href="/offers" aria-current={onOffers && !filters.department ? 'page' : undefined}>
         <CategoryArtwork code="festival" />Festival offers
       </a>
-      <a href="/search?collection=electronics-picks"
+      {!hostedDemo && <a href="/search?collection=electronics-picks"
         ref={onCatalog && filters.collection === 'electronics-picks' ? activeLink : undefined}
         aria-current={onCatalog && filters.collection === 'electronics-picks' ? 'page' : undefined}>
         <CategoryArtwork code="electronics.smartphone" />Electronics picks
-      </a>
+      </a>}
     </nav>
     <button type="button" className="rail-control" aria-label="Scroll departments right" disabled={!canScroll.right}
       onClick={() => scroll(1)}>›</button>
@@ -128,7 +128,7 @@ function App() {
   const order = confirmedOrder || checkout.data;
   const departmentList = useResource<{ departments: string[] }>('/catalog/departments');
   const offerPreview = useResource<OfferPreview>(!loading && showStorefront ? '/catalog/offers' : null);
-  const market = useResource<MarketPreview>(!loading && (showStorefront || onOffers || path === '/search' || path.startsWith('/products/')) ? '/catalog/market' : null);
+  const market = useResource<MarketPreview>(!hostedDemo && !loading && (showStorefront || onOffers || path === '/search' || path.startsWith('/products/')) ? '/catalog/market' : null);
   const departments = departmentList.data?.departments || noDepartments;
   const params = new URLSearchParams(location.search);
   const filters: CatalogFilters = {

@@ -3,6 +3,7 @@ import type { MarketPreview, Product } from './api';
 export type CatalogFilters = { search: string; department: string; collection: string; budget: string; sort: string; cursor: string };
 export type DeliveryLocation = { city: string; pincode: string };
 export const defaultLocation: DeliveryLocation = { city: 'New Delhi', pincode: '110001' };
+export const hostedDemo = import.meta.env.VITE_WHYKART_HOSTED === '1';
 
 export function catalogUrl({ search, department, collection, budget, sort, cursor }: CatalogFilters, endpoint = '/search') {
   const params = new URLSearchParams();

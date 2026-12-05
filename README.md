@@ -1,5 +1,9 @@
 # WhyKart
 
+For a public demo deployment, use the [HTTPS hosting guide](docs/hosting.md). The hosted profile includes a fictional catalog and separate data volumes.
+
+The [Vercel guide](docs/vercel.md) covers deploying the Vite storefront and Flask API as two services in one project.
+
 WhyKart is a demo shopping app with an adaptive feed, product search, and shopper controls. Catalog entries from the April 2020 REES46 sample use labelled demo titles and category illustrations when source names or photos are missing. Their historical prices retain the source precision and unverified currency. The cart shows simulated INR totals and opens a demo payment page with a reloadable order confirmation.
 
 ## Architecture
@@ -40,6 +44,7 @@ Open [WhyKart on localhost](http://127.0.0.1:8080). Setup reuses an existing loc
 From the repository root, use Python 3.14 and Node 22.12 or later to run the standalone checks.
 
 ```powershell
+python -m pip install -r requirements.txt
 python -B -m unittest discover -s backend/tests -p 'test_*.py' -v
 python -B -m unittest discover -s ml/tests -p 'test_*.py' -v
 python -B -m unittest discover -s deploy/kubernetes/tests -p 'test_*.py' -v

@@ -54,7 +54,7 @@ export function HeroCarousel({ market, startingAmount, signedIn }: {
     { title: 'Deals up to ₹999', kicker: 'Shop by budget',
       description: `Discover accessories, home finds, and other demo picks from ${minimum}.`,
       action: 'Shop budget deals', href: '/offers', theme: 'budget',
-      media: <img src={everydayTech} alt="Phone, watch, and earbuds on a desk" />,
+      media: import.meta.env.VITE_WHYKART_HOSTED === '1' ? null : <img src={everydayTech} alt="Phone, watch, and earbuds on a desk" />,
       credit: <a href="https://www.pexels.com/photo/assortment-of-devices-lying-on-table-5349808/">Lifestyle photo by Josh Sorenson · Pexels</a> },
   ];
   const slide = slides[index];

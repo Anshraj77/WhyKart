@@ -3,7 +3,8 @@ import { api, type Page, type Product, type Profile } from './api';
 import { CategoryArtwork, productTitle } from './ProductMedia';
 import { departmentArtwork } from './Storefront';
 import { Icon, Modal, useShopping } from './MarketplaceUI';
-import { catalogUrl, departmentLabel, readStored, writeStored, type CatalogFilters, type DeliveryLocation } from './shop';
+import { catalogUrl, departmentLabel, hostedDemo, readStored, writeStored, type CatalogFilters, type DeliveryLocation } from './shop';
+import whykartMark from './whykart-mark.png';
 import './Header.css';
 
 type HeaderProps = {
@@ -104,6 +105,16 @@ const cities = [
   { city: 'Chennai', pincode: '600001' }, { city: 'Kolkata', pincode: '700001' },
 ];
 
+function BrandLink() {
+  return <a className="store-brand" href="/" aria-label="WhyKart home">
+    <img src={whykartMark} alt="" width={160} height={160} />
+    <span className="brand-text">
+      <strong className="brand-name">Why<span>Kart</span></strong>
+      <span className="brand-tagline">Connecting World</span>
+    </span>
+  </a>;
+}
+
 export function Header({ profile, filters, departments, page, count, pending, onGift, locationOpen, closeLocation, onLocation }: HeaderProps) {
   const [drawer, showDrawer] = useState(false);
   const { location: delivery, pickLocation } = useShopping();
@@ -120,9 +131,7 @@ export function Header({ profile, filters, departments, page, count, pending, on
   return <>
     <header className="market-header">
       <div className="top-inner market-top">
-        <a className="wordmark header-wordmark" href="/" aria-label="WhyKart home">
-          <span className="wordmark-symbol" aria-hidden="true" />Why<span>Kart</span>
-        </a>
+        <BrandLink />
         <SearchBar filters={filters} departments={departments} page={page} />
         <div className="header-tools">
           <button type="button" className="header-action location-action" onClick={pickLocation}>
@@ -147,7 +156,7 @@ export function Header({ profile, filters, departments, page, count, pending, on
         {profile ? <button type="button" className="quick-gift" aria-pressed={profile.gift_mode} disabled={pending} onClick={onGift}>Gift mode</button>
           : <a className="quick-gift" href="/algorithm">Gift mode</a>}
         <a href="/offers" aria-current={page === '/offers' ? 'page' : undefined}>Today's deals</a>
-        <a href="/#new-arrivals">New this week</a><a href="/#launch-calendar">Coming soon</a>
+        {!hostedDemo && <><a href="/#new-arrivals">New this week</a><a href="/#launch-calendar">Coming soon</a></>}
       </nav></div>
     </header>
     <nav className="mobile-bottom" aria-label="Mobile navigation">
@@ -186,14 +195,15 @@ export function Footer() {
     { title: 'About WhyKart', links: [['How WhyKart works', '/help#about'], ['Manage your shopping preferences', '/algorithm']] },
     { title: 'Shopping help', links: [['Demo checkout', '/help#checkout'], ['Returns & orders', '/orders']] },
     { title: 'Policies', links: [['Privacy and gift mode', '/help#privacy'], ['Products and pricing', '/help#catalog']] },
-    { title: 'Connect', links: [['See all products', '/search'], ['Festival offers', '/offers'], ['Admin metrics', '/admin']] },
+    { title: 'Connect', links: [['See all products', '/search'], ['Festival offers', '/offers'],
+      ...(!hostedDemo ? [['Admin metrics', '/admin'] as [string, string]] : [])] },
   ];
   return <footer className="market-footer"><a className="back-top" href="#top">Back to top</a>
     <div className="container footer-columns">{columns.map(({ title, links }) => <section key={title}><h2>{title}</h2>
       {links.map(([label, url]) => <a key={label} href={url}>{label}</a>)}
       {title === 'Connect' && <><button type="button" className="share-link" onClick={() => void share()}>Share WhyKart</button>
         {shared && <p role="status">{shared}</p>}</>}</section>)}</div>
-    <div className="footer-brand"><a className="wordmark" href="/">Why<span>Kart</span></a><span>Demo marketplace · India</span></div>
+    <div className="footer-brand"><BrandLink /><span>Demo marketplace · India</span></div>
   </footer>;
 }
 
@@ -202,7 +212,9 @@ export function HelpPage() {
     { id: 'about', title: 'How WhyKart works', content: <p>Browse products or sign in to see picks in For You. Open Shopping Preferences from <a href="/account">My Account</a> to review, change or reset your interests.</p> },
     { id: 'checkout', title: 'Checkout and returns', content: <p>WhyKart simulates checkout. Your demo receipt is available from Returns & orders. Demo purchases have no payment collection or shipping.</p> },
     { id: 'privacy', title: 'Privacy and gift mode', content: <p>Gift mode uses a separate temporary browsing profile. Wishlist, recent searches and your delivery preference are kept in your browser.</p> },
-    { id: 'catalog', title: 'Products and pricing', content: <p>Product cards identify launch prices, retailer snapshots and demo amounts. Retailer terms and eligibility appear in the linked offers.</p> },
+    { id: 'catalog', title: 'Products and pricing', content: <p>{hostedDemo
+      ? 'This catalog contains fictional products, illustrations and simulated prices.'
+      : 'Product cards identify launch prices, retailer snapshots and demo amounts. Retailer terms and eligibility appear in the linked offers.'}</p> },
   ];
   return <section className="help-page"><h1>WhyKart shopping help</h1>{entries.map(({ id, title, content }) =>
     <section id={id} className="state" key={id}><h2>{title}</h2>{content}</section>)}</section>;

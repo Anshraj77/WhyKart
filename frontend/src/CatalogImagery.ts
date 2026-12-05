@@ -108,7 +108,7 @@ const commons = 'https://commons.wikimedia.org/wiki/File:';
 
 type Photo = { src: string; author: string; source: string; license: string; licenseUrl: string };
 
-export const productPhotos: Partial<Record<string, Photo>> = {
+export const productPhotos: Partial<Record<string, Photo>> = import.meta.env.VITE_WHYKART_HOSTED === '1' ? {} : {
   'apple-iphone-17-256gb': {
     src: iphone17, author: 'Ahmad Ali Karim', source: commons + 'Lavender_iPhone_17_(cropped).jpg',
     license: 'CC0 1.0', licenseUrl: licenseBase + 'publicdomain/zero/1.0/',

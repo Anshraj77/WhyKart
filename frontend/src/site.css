@@ -41,8 +41,6 @@ button:hover:not(:disabled), .button:hover { background: var(--accent); color: w
 .container, .top-inner { width: min(calc(100% - 3rem), 1340px); margin-inline: auto; }
 .top { background: var(--paper); border-bottom: 1px solid var(--line); }
 .top-inner { min-height: 4.8rem; display: grid; grid-template-columns: auto minmax(12rem, 1fr) auto; gap: clamp(1rem, 3vw, 2.5rem); align-items: center; }
-.wordmark { font-size: 1.9rem; font-weight: 800; letter-spacing: -.075em; text-decoration: none; }
-.wordmark span { color: var(--accent); }
 .search { display: flex; align-items: stretch; }
 .search input { min-width: 0; flex: 1; padding: .6rem .9rem; border: 1px solid var(--line); border-radius: .55rem 0 0 .55rem; background: #f6f3fc; }
 .search button { border-radius: 0 .55rem .55rem 0; background: var(--accent); border-color: var(--accent); }
@@ -229,7 +227,6 @@ h2 { font-size: 1.15rem; margin: .45rem 0; overflow-wrap: anywhere; }
 }
 @media (max-width: 370px) {
   .top-inner nav { font-size: .78rem; }
-  .wordmark { font-size: 1.55rem; }
   .cards { grid-template-columns: 1fr; }
   .market-offers { gap: .55rem; }
   .market-offer-copy { padding-inline: .65rem; }

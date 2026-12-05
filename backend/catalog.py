@@ -18,7 +18,7 @@ OFFER_PRICE = 'round(historical_price * 100)'
 OFFER_FILTER = f'{OFFER_PRICE} BETWEEN :min_minor AND :max_minor'
 
 
-def catalog_routes(engine, secret_key):
+def catalog_routes(engine, secret_key, *, hosted=False):
     routes = Blueprint('catalog', __name__, url_prefix='/api')
     cursors = URLSafeSerializer(secret_key, salt='whykart-catalog-price-cursor')
 
@@ -47,6 +47,8 @@ def catalog_routes(engine, secret_key):
 
     @routes.get('/catalog/market')
     def market():
+        if hosted:
+            abort(404)
         return storefront_market(engine)
 
     @routes.get('/products')

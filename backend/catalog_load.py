@@ -8,6 +8,8 @@ import json
 import os
 from pathlib import Path
 
+from .hosted_catalog import HOSTED_SOURCE, hosted_products
+
 
 REQUIRED_TEXT = ("source", "source_file", "source_product_id", "display_name", "image_placeholder_label")
 OPTIONAL_TEXT = ("category_id", "category_code", "brand", "image_url")
@@ -110,11 +112,13 @@ def curated_seed(filename: str, source: str) -> Iterator[dict[str, str | Decimal
         }
 
 
-def load_catalog(seed: Path, database_url: str, *, include_electronics: bool = False, include_market: bool = False) -> int:
+def load_catalog(seed: Path | None, database_url: str, *, include_electronics: bool = False, include_market: bool = False) -> int:
     from itertools import batched
 
     from sqlalchemy import create_engine, pool, text
 
+    if seed is None and (include_electronics or include_market):
+        raise ValueError('The hosted catalog uses fictional products only.')
     engine = create_engine(database_url, poolclass=pool.NullPool, hide_parameters=True)
     try:
         count = 0
@@ -122,7 +126,11 @@ def load_catalog(seed: Path, database_url: str, *, include_electronics: bool = F
         with engine.begin() as connection:
             # A startup and a manual import may write the same products concurrently.
             connection.exec_driver_sql("SELECT pg_advisory_xact_lock(1829574309)")
-            for batch in batched(iter_catalog_seed(seed), BATCH_SIZE):
+            if seed is None and connection.execute(text('SELECT 1 FROM products WHERE source<>:source LIMIT 1'),
+                                                   {'source': HOSTED_SOURCE}).scalar():
+                raise ValueError('The hosted catalog requires a separate database without imported catalog data.')
+            records = hosted_products() if seed is None else iter_catalog_seed(seed)
+            for batch in batched(records, BATCH_SIZE):
                 connection.execute(statement, list(batch))
                 count += len(batch)
             if not count:
@@ -142,13 +150,16 @@ def load_catalog(seed: Path, database_url: str, *, include_electronics: bool = F
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--seed", type=Path, default=Path("data/local/catalog.jsonl"))
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--seed", type=Path)
+    source.add_argument("--hosted", action="store_true", help="Load the fictional public demo catalog")
     args = parser.parse_args()
     database_url = os.environ.get("DIRECT_DATABASE_URL") or os.environ.get("DATABASE_URL")
     if not database_url:
         parser.error("Set DIRECT_DATABASE_URL before importing the catalog")
     try:
-        count = load_catalog(args.seed, database_url, include_electronics=True, include_market=True)
+        seed = None if args.hosted else args.seed or Path('data/local/catalog.jsonl')
+        count = load_catalog(seed, database_url, include_electronics=not args.hosted, include_market=not args.hosted)
     except (OSError, ValueError) as error:
         parser.exit(2, f"Catalog load failed: {error}\n")
     print(f"Processed {count:,} catalog records.")

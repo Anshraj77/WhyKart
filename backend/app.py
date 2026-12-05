@@ -24,20 +24,39 @@ from .shopper_controls import MAX_INTEREST_WEIGHT, ShopperProfile
 
 def create_app(engine=None, redis=None):
     app = Flask(__name__)
-    app.config.update(SECRET_KEY=os.environ['SECRET_KEY'], MAX_CONTENT_LENGTH=64_000,
+    vercel_env = os.getenv('VERCEL_ENV')
+    vercel_hosted = vercel_env in ('preview', 'production')
+    hosted = vercel_hosted or os.getenv('APP_ENV') == 'hosted'
+    secret_key = os.environ['SECRET_KEY']
+    public_hosts = [os.getenv('WHYKART_PUBLIC_HOST')]
+    if vercel_hosted:
+        public_hosts.extend((os.getenv('VERCEL_URL'), os.getenv('VERCEL_BRANCH_URL')))
+    if vercel_env == 'production':
+        public_hosts.append(os.getenv('VERCEL_PROJECT_PRODUCTION_URL'))
+    public_hosts = [host for host in public_hosts if host]
+    if hosted and (not public_hosts or len(secret_key) < 32):
+        raise RuntimeError('Set a hosted hostname and a generated session secret.')
+    app.config.update(SECRET_KEY=secret_key, MAX_CONTENT_LENGTH=64_000,
                       SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax',
-                      SESSION_COOKIE_SECURE=os.getenv('SECURE_COOKIES') == '1')
+                      SESSION_COOKIE_SECURE=hosted or os.getenv('SECURE_COOKIES') == '1',
+                      TRUSTED_HOSTS=[*public_hosts, '127.0.0.1'] if hosted else None)
     engine = engine if engine is not None else database()
     redis = redis if redis is not None else redis_connection()
     registry = prometheus_client.CollectorRegistry()
     metrics = ApiMetrics(prometheus_client, registry)
     scope_tokens = URLSafeTimedSerializer(app.secret_key, salt='whykart-event-scope')
     cursors = URLSafeTimedSerializer(app.secret_key, salt='whykart-feed-cursor')
-    app.register_blueprint(catalog_routes(engine, app.secret_key))
+    app.register_blueprint(catalog_routes(engine, app.secret_key, hosted=hosted))
 
     @app.before_request
     def start_timer():
         g.started = perf_counter()
+        if hosted and request.method == 'POST':
+            origin = request.headers.get('Origin')
+            if request.headers.get('Sec-Fetch-Site') == 'cross-site' or (
+                origin is not None and origin != f'https://{request.host}'
+            ):
+                abort(403, description='Submit changes from the WhyKart site.')
 
     @app.after_request
     def end_timer(response):
@@ -248,10 +267,14 @@ def create_app(engine=None, redis=None):
     @app.get('/metrics')
     @app.get('/api/metrics')
     def prometheus_metrics():
+        if hosted and request.path == '/api/metrics':
+            abort(404)
         return Response(prometheus_client.generate_latest(registry), content_type=prometheus_client.CONTENT_TYPE_LATEST)
 
     @app.get('/api/admin/metrics')
     def admin_metrics():
+        if hosted:
+            abort(404)
         session_id()
         with engine.connect() as connection:
             counts = query(connection, '''SELECT (SELECT count(*) FROM products) AS products,

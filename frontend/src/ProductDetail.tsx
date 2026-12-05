@@ -4,7 +4,7 @@ import { artworkFor, productPhotos } from './CatalogImagery';
 import { Icon, PriceBlock, ProductRail, signInLink, useShopping, WishlistButton } from './MarketplaceUI';
 import { catalogBrand, demoPrice, hasDemoTitle, ProductImage, productTitle } from './ProductMedia';
 import { MarketDate } from './Storefront';
-import { historyKey, productOffers, readStored, writeStored } from './shop';
+import { historyKey, hostedDemo, productOffers, readStored, writeStored } from './shop';
 
 function BuyBox({ item }: { item: Product }) {
   const { profile, cartIds, location, pickLocation, busy, add, buy } = useShopping();
@@ -103,7 +103,8 @@ export function ProductDetail({ id, hide }: { id: string; hide: (item: Product) 
         {item.brand && ` · Catalog brand: ${catalogBrand(item)}`}</p>}
       <a href="#product-reviews" className="review-link"><Icon name="star" />No customer reviews yet</a>
       <PriceBlock item={item} />
-      {!launch && <p className="source">Historical price {item.historical_price} · currency unverified</p>}
+      {!launch && <p className="source">{hostedDemo ? 'Fictional product · simulated price'
+        : `Historical price ${item.historical_price} · currency unverified`}</p>}
       {offers.length > 0 && <section className="detail-offers"><h2>Retailer offers</h2>
         <ul>{offers.map((offer) => <li key={offer.id}><a href={offer.source_url}>{offer.title}</a><p>{offer.description}</p></li>)}</ul>
       </section>}

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "backend": {
+      "root": ".",
+      "framework": "flask",
+      "entrypoint": "backend.wsgi:app",
+      "functions": {
+        "backend/wsgi.py": {
+          "excludeFiles": "{frontend,data,deploy,docs,loadtest,ml,tests,backend/tests}/**"
+        }
+      }
+    },
+    "frontend": {
+      "root": "frontend",
+      "framework": "vite",
+      "buildCommand": "VITE_WHYKART_HOSTED=1 npm run build && rm -f dist/assets/iphone-17*-*.jpg dist/assets/mac-mini-m4-*.jpg dist/assets/macbook-air-m5-*.jpg dist/assets/everyday-tech-*.jpg",
+      "routes": [
+        { "src": "/(?:admin|metrics)(?:/.*)?", "status": 404 },
+        { "handle": "filesystem" },
+        { "src": "/(?!assets(?:/|$)|@)[^.]*$", "dest": "/index.html" }
+      ]
+    }
+  },
+  "rewrites": [
+    { "source": "/api", "destination": { "service": "backend" } },
+    { "source": "/api/(.*)", "destination": { "service": "backend" } },
+    { "source": "/(.*)", "destination": { "service": "frontend" } }
+  ]
+}
