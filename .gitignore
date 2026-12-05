@@ -11,3 +11,5 @@
 /frontend/playwright-report/
 /frontend/test-results/
 __pycache__/
+.neon
+node_modules/
