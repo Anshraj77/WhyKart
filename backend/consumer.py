@@ -2,10 +2,11 @@
 
 from datetime import datetime
 from dataclasses import asdict
+import argparse
 import json
 import logging
 import os
-from time import sleep
+from time import monotonic, sleep
 from uuid import uuid4
 
 import prometheus_client
@@ -105,14 +106,16 @@ def refresh_stream_state(redis, metrics):
         redis.xtrim(STREAM, minid=safe_before, approximate=True)
 
 
-def main():
+def main(*, block_ms=750, maintenance_seconds=0):
     logging.basicConfig(level=logging.INFO)
-    engine, redis = database(direct=True), redis_connection()
+    engine = database(direct=True)
+    redis = redis_connection(socket_timeout=max(3, block_ms / 1000 + 2))
     registry = prometheus_client.CollectorRegistry()
     metrics = ConsumerMetrics(prometheus_client, registry)
     name = uuid4().hex
     started = False
     cursor = '0-0'
+    next_maintenance = 0
     while True:
         try:
             if not started:
@@ -125,16 +128,20 @@ def main():
                         raise
                 prometheus_client.start_http_server(int(os.getenv('METRICS_PORT', '9100')), registry=registry)
                 started = True
+            maintenance_due = monotonic() >= next_maintenance
+            if maintenance_due or cursor != '0-0':
+                try:
+                    cursor, reclaimed, *_ = redis.xautoclaim(STREAM, GROUP, name, 2_000, cursor, count=30)
+                except RedisError:
+                    metrics.record_failure('reclaim')
+                    raise
+                for message_id, message in reclaimed:
+                    handle(engine, redis, metrics, message_id, message)
             try:
-                cursor, reclaimed, *_ = redis.xautoclaim(STREAM, GROUP, name, 2_000, cursor, count=30)
-            except RedisError:
-                metrics.record_failure('reclaim')
-                raise
-            for message_id, message in reclaimed:
-                handle(engine, redis, metrics, message_id, message)
-            try:
-                batches = redis.xreadgroup(GROUP, name, {STREAM: '>'}, count=30, block=750)
-                refresh_stream_state(redis, metrics)
+                batches = redis.xreadgroup(GROUP, name, {STREAM: '>'}, count=30, block=block_ms)
+                if maintenance_due:
+                    refresh_stream_state(redis, metrics)
+                    next_maintenance = monotonic() + maintenance_seconds
             except RedisError:
                 metrics.record_failure('read')
                 raise
@@ -147,4 +154,11 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--block-ms', type=int, default=750, help='Maximum wait for new events in milliseconds.')
+    parser.add_argument('--maintenance-seconds', type=int, default=0,
+                        help='Minimum delay between maintenance passes. Use zero for every poll.')
+    args = parser.parse_args()
+    if args.block_ms < 1 or args.maintenance_seconds < 0:
+        parser.error('--block-ms must be positive and --maintenance-seconds cannot be negative')
+    main(block_ms=args.block_ms, maintenance_seconds=args.maintenance_seconds)

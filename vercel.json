@@ -22,6 +22,16 @@
       ]
     }
   },
+  "daemons": {
+    "event-consumer": {
+      "root": ".",
+      "entrypoint": "backend/Dockerfile",
+      "command": ["python", "-m", "backend.consumer", "--block-ms", "20000", "--maintenance-seconds", "60"],
+      "instances": { "iad1": 1 },
+      "resources": { "requests": { "memory": "1Gi" } },
+      "livenessProbe": { "httpGet": { "path": "/metrics", "port": 9100 }, "initialDelaySeconds": 30 }
+    }
+  },
   "rewrites": [
     { "source": "/api", "destination": { "service": "backend" } },
     { "source": "/api/(.*)", "destination": { "service": "backend" } },

@@ -15,7 +15,9 @@ python -m alembic upgrade head
 python -m backend.catalog_load --hosted
 ```
 
-Run `python -m backend.consumer` as a continuously running process on the worker host, with the same demo PostgreSQL and Redis stores. The worker drains Redis Streams even when the API has no traffic. Without it, browsing can work but queued events will accumulate and the feed will stop adapting to those actions.
+The production Vercel deployment runs `backend.consumer` as a daemon in `iad1` with the same demo PostgreSQL and Redis stores. Its blocking TCP reads wake when events arrive. It uses a longer wait and runs stream maintenance less often to reduce Redis command usage while idle. Daemons start when a deployment is promoted to production. Run `python -m backend.consumer` separately for local development. [Vercel Daemons](https://vercel.com/docs/daemons)
+
+On Hobby, a continuously running 1 GiB daemon can reach the team's monthly memory quota in about 17 days. Vercel stops Hobby daemons when either monthly quota is exhausted. Browsing can keep working while event processing and feed adaptation wait for the worker to resume. [Vercel Daemon quotas](https://vercel.com/docs/daemons/limits)
 
 ## Verify locally and on a preview
 

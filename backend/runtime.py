@@ -28,9 +28,9 @@ def database(direct=False):
                          connect_args={'prepare_threshold': None, 'connect_timeout': 3, 'client_encoding': 'UTF8'})
 
 
-def redis_connection():
+def redis_connection(*, socket_timeout=3):
     return Redis.from_url(os.environ['REDIS_URL'], decode_responses=True,
-                          socket_connect_timeout=2, socket_timeout=3)
+                          socket_connect_timeout=2, socket_timeout=socket_timeout)
 
 
 def query(connection, sql, **parameters):

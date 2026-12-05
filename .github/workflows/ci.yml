@@ -116,7 +116,7 @@ jobs:
           WHYKART_TEST_REDIS: ${{ job.services.redis.id }}
         run: python -B -m unittest discover -s tests/integration -p 'test_*.py' -v
       - name: Install backend dependencies
-        run: python -m pip install -r backend/requirements.txt
+        run: python -m pip install -r requirements.txt
       - name: Run catalog migration, replay and gift isolation fixtures
         env:
           WHYKART_TEST_DATABASE_URL: postgresql+psycopg://whykart:ci-fixture-application@127.0.0.1:${{ job.services.postgres.ports[5432] }}/whykart

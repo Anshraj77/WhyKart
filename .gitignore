@@ -1,4 +1,6 @@
 /.env
+/.env.*
+!/.env.example
 /.vercel/
 /data/local/
 2020-Apr.csv
