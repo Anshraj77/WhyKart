@@ -1,0 +1,157 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "name": "pgbouncer"
+  },
+  "spec": {
+    "replicas": 1,
+    "revisionHistoryLimit": 5,
+    "progressDeadlineSeconds": 120,
+    "minReadySeconds": 5,
+    "strategy": {
+      "type": "RollingUpdate",
+      "rollingUpdate": {
+        "maxUnavailable": 0,
+        "maxSurge": 1
+      }
+    },
+    "selector": {
+      "matchLabels": {
+        "app": "pgbouncer"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "pgbouncer"
+        }
+      },
+      "spec": {
+        "automountServiceAccountToken": false,
+        "terminationGracePeriodSeconds": 30,
+        "securityContext": {
+          "runAsNonRoot": true,
+          "runAsUser": 70,
+          "runAsGroup": 70,
+          "fsGroup": 70,
+          "seccompProfile": {
+            "type": "RuntimeDefault"
+          }
+        },
+        "containers": [
+          {
+            "image": "edoburu/pgbouncer:v1.26.1-p0",
+            "ports": [
+              {
+                "name": "pooler",
+                "containerPort": 6432
+              }
+            ],
+            "command": [
+              "/usr/bin/pgbouncer",
+              "/etc/whykart/pgbouncer/pgbouncer.ini"
+            ],
+            "env": [
+              {
+                "name": "PGPASSWORD",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "whykart-pgbouncer-auth",
+                    "key": "PGPASSWORD"
+                  }
+                }
+              }
+            ],
+            "resources": {
+              "requests": {
+                "cpu": "50m",
+                "memory": "48Mi"
+              },
+              "limits": {
+                "cpu": "500m",
+                "memory": "128Mi"
+              }
+            },
+            "startupProbe": {
+              "tcpSocket": {
+                "port": "pooler"
+              },
+              "periodSeconds": 2,
+              "failureThreshold": 30,
+              "timeoutSeconds": 2
+            },
+            "readinessProbe": {
+              "exec": {
+                "command": [
+                  "psql",
+                  "-h",
+                  "127.0.0.1",
+                  "-p",
+                  "6432",
+                  "-U",
+                  "whykart",
+                  "-d",
+                  "whykart",
+                  "-v",
+                  "ON_ERROR_STOP=1",
+                  "-qAt",
+                  "-c",
+                  "SELECT 1"
+                ]
+              },
+              "periodSeconds": 5,
+              "failureThreshold": 3,
+              "timeoutSeconds": 3
+            },
+            "livenessProbe": {
+              "tcpSocket": {
+                "port": "pooler"
+              },
+              "periodSeconds": 10,
+              "failureThreshold": 3,
+              "timeoutSeconds": 2
+            },
+            "volumeMounts": [
+              {
+                "name": "config",
+                "mountPath": "/etc/whykart/pgbouncer",
+                "readOnly": true
+              },
+              {
+                "name": "auth",
+                "mountPath": "/etc/whykart/pgbouncer-auth",
+                "readOnly": true
+              }
+            ],
+            "name": "pgbouncer",
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "capabilities": {
+                "drop": [
+                  "ALL"
+                ]
+              }
+            }
+          }
+        ],
+        "volumes": [
+          {
+            "name": "config",
+            "configMap": {
+              "name": "pgbouncer-config",
+              "defaultMode": 420
+            }
+          },
+          {
+            "name": "auth",
+            "secret": {
+              "secretName": "whykart-pgbouncer-auth",
+              "defaultMode": 288
+            }
+          }
+        ]
+      }
+    }
+  }
+}

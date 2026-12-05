@@ -1,0 +1,62 @@
+[
+  {
+    "id": "apple-iphone-17-256gb",
+    "name": "Apple iPhone 17 (256 GB)",
+    "brand": "Apple",
+    "category": "electronics.smartphone",
+    "price_inr": 82900,
+    "announced_on": "2025-09-09",
+    "released_on": "2025-09-19",
+    "description": "A 6.3-inch phone with an A19 chip, a ProMotion display, and two 48 MP rear cameras for wide and ultrawide shots.",
+    "history": "With this generation, Apple added ProMotion to the standard iPhone and doubled its starting storage from 128 GB to 256 GB.",
+    "source_url": "https://www.apple.com/in/newsroom/2025/09/apple-introduces-iphone-17/"
+  },
+  {
+    "id": "apple-iphone-17e-256gb",
+    "name": "Apple iPhone 17e (256 GB)",
+    "brand": "Apple",
+    "category": "electronics.smartphone",
+    "price_inr": 64900,
+    "announced_on": "2026-03-02",
+    "released_on": "2026-03-11",
+    "description": "A 6.1-inch OLED phone with an A19 chip, a 48 MP rear camera, and MagSafe wireless charging.",
+    "history": "The successor to the iPhone 16e added MagSafe and doubled entry-level storage while keeping the same starting price in India.",
+    "source_url": "https://www.apple.com/in/newsroom/2026/03/apple-introduces-iphone-17e/"
+  },
+  {
+    "id": "google-pixel-10-256gb",
+    "name": "Google Pixel 10 (256 GB)",
+    "brand": "Google",
+    "category": "electronics.smartphone",
+    "price_inr": 79999,
+    "announced_on": "2025-08-20",
+    "released_on": "2025-08-28",
+    "description": "An Android phone with Google's Tensor G5 chip and magnetic Qi2 wireless charging for compatible Pixelsnap accessories.",
+    "history": "Google introduced Tensor G5 and built-in Qi2 charging with its tenth-generation Pixel lineup.",
+    "source_url": "https://blog.google/intl/en-in/products/hardware/powerful-and-proactive-pixel-10-phones-are-here/"
+  },
+  {
+    "id": "apple-macbook-air-m5-13-512gb",
+    "name": "Apple MacBook Air M5 (13-inch, 512 GB)",
+    "brand": "Apple",
+    "category": "computers.notebook",
+    "price_inr": 119900,
+    "announced_on": "2026-03-03",
+    "released_on": "2026-03-11",
+    "description": "A laptop with Apple's M5 chip, a 13.6-inch Liquid Retina display, and a 512 GB SSD in the base configuration.",
+    "history": "The M5 MacBook Air doubled standard storage from 256 GB to 512 GB and introduced a 4 TB option.",
+    "source_url": "https://www.apple.com/in/newsroom/2026/03/apple-introduces-the-new-macbook-air-with-m5/"
+  },
+  {
+    "id": "apple-mac-mini-m4-16gb",
+    "name": "Apple Mac mini M4 (16 GB)",
+    "brand": "Apple",
+    "category": "computers.desktop",
+    "price_inr": 59900,
+    "announced_on": "2024-10-29",
+    "released_on": "2024-11-08",
+    "description": "A compact desktop with Apple's M4 chip, 16 GB of unified memory, and ports on the front and back.",
+    "history": "For the 2024 redesign, Apple reduced the Mac mini's footprint to 5 by 5 inches and introduced M4 and M4 Pro configurations.",
+    "source_url": "https://www.apple.com/in/newsroom/2024/10/apples-new-mac-mini-is-more-mighty-more-mini-and-built-for-apple-intelligence/"
+  }
+]

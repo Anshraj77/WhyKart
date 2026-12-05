@@ -1,0 +1,125 @@
+{
+  "uid": "whykart-performance",
+  "title": "WhyKart Performance",
+  "schemaVersion": 39,
+  "timezone": "browser",
+  "refresh": "10s",
+  "time": { "from": "now-30m", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Feed HTTP latency",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "whykart-prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s", "min": 0 } },
+      "targets": [
+        { "refId": "A", "legendFormat": "p50", "expr": "histogram_quantile(0.50, sum by (le) (rate(whykart_http_request_duration_seconds_bucket{job=\"api\",route=\"feed\"}[1m])))" },
+        { "refId": "B", "legendFormat": "p95", "expr": "histogram_quantile(0.95, sum by (le) (rate(whykart_http_request_duration_seconds_bucket{job=\"api\",route=\"feed\"}[1m])))" },
+        { "refId": "C", "legendFormat": "p99", "expr": "histogram_quantile(0.99, sum by (le) (rate(whykart_http_request_duration_seconds_bucket{job=\"api\",route=\"feed\"}[1m])))" }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "HTTP error rate",
+      "description": "Fraction of API responses with a 4xx or 5xx status. k6 separately sees transport failures.",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "whykart-prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 } },
+      "targets": [
+        { "refId": "A", "legendFormat": "4xx + 5xx", "expr": "(sum(rate(whykart_http_requests_total{job=\"api\",status_class=~\"4xx|5xx\"}[1m])) or (0 * sum(rate(whykart_http_requests_total{job=\"api\"}[1m])))) / sum(rate(whykart_http_requests_total{job=\"api\"}[1m]))" }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "HTTP requests by route",
+      "gridPos": { "x": 0, "y": 7, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "whykart-prometheus" },
+      "fieldConfig": { "defaults": { "unit": "reqps", "min": 0 } },
+      "targets": [
+        { "refId": "A", "legendFormat": "{{route}}", "expr": "sum by (route) (rate(whykart_http_requests_total{job=\"api\"}[1m]))" }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Feed cache hit ratio",
+      "description": "Cache hits divided by all lookups, including failed lookups.",
+      "gridPos": { "x": 12, "y": 7, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "whykart-prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 } },
+      "targets": [
+        { "refId": "A", "legendFormat": "hit ratio", "expr": "(sum(rate(whykart_feed_cache_lookups_total{job=\"api\",result=\"hit\"}[1m])) or (0 * sum(rate(whykart_feed_cache_lookups_total{job=\"api\"}[1m])))) / sum(rate(whykart_feed_cache_lookups_total{job=\"api\"}[1m]))" }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Redis Streams delivery and acknowledgment backlog",
+      "gridPos": { "x": 0, "y": 14, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "whykart-prometheus" },
+      "fieldConfig": { "defaults": { "min": 0 } },
+      "targets": [
+        { "refId": "A", "legendFormat": "waiting for delivery", "expr": "max(whykart_event_stream_lag{job=\"consumer\"})" },
+        { "refId": "B", "legendFormat": "pending acknowledgment", "expr": "max(whykart_event_stream_pending{job=\"consumer\"})" }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Consumer failures by stage",
+      "gridPos": { "x": 12, "y": 14, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "whykart-prometheus" },
+      "fieldConfig": { "defaults": { "unit": "ops", "min": 0 } },
+      "targets": [
+        { "refId": "A", "legendFormat": "{{stage}}", "expr": "sum by (stage) (rate(whykart_event_consumer_failures_total{job=\"consumer\"}[1m]))" }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Model inference attempt p95",
+      "gridPos": { "x": 0, "y": 21, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "whykart-prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s", "min": 0 } },
+      "targets": [
+        { "refId": "A", "legendFormat": "{{result}}", "expr": "histogram_quantile(0.95, sum by (le, result) (rate(whykart_model_inference_duration_seconds_bucket{job=\"api\"}[1m])))" }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Feed fallbacks by reason",
+      "gridPos": { "x": 12, "y": 21, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "whykart-prometheus" },
+      "fieldConfig": { "defaults": { "unit": "reqps", "min": 0 } },
+      "targets": [
+        { "refId": "A", "legendFormat": "{{reason}}", "expr": "sum by (reason) (rate(whykart_feed_fallbacks_total{job=\"api\"}[1m]))" }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Event acceptance to acknowledgment p95",
+      "gridPos": { "x": 0, "y": 28, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "whykart-prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s", "min": 0 } },
+      "targets": [
+        { "refId": "A", "legendFormat": "p95", "expr": "histogram_quantile(0.95, sum by (le) (rate(whykart_event_processing_delay_seconds_bucket{job=\"consumer\"}[1m])))" }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Prometheus scrape health",
+      "gridPos": { "x": 12, "y": 28, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "whykart-prometheus" },
+      "fieldConfig": { "defaults": { "min": 0, "max": 1 } },
+      "targets": [
+        { "refId": "A", "legendFormat": "{{job}} · {{instance}}", "expr": "up{job=~\"api|consumer\"}" }
+      ]
+    }
+  ]
+}

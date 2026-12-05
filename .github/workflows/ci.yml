@@ -1,0 +1,179 @@
+name: WhyKart CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-tests:
+    name: Source checks and unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14.10'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Check Python indentation and JavaScript syntax
+        shell: bash
+        run: |
+          indentation=$(python -B -m tabnanny backend ml deploy/kubernetes tests)
+          if [[ -n "$indentation" ]]; then
+            printf '%s\n' "$indentation" >&2
+            exit 1
+          fi
+          node --check loadtest/whykart.js
+          node --check loadtest/scenarios.js
+      - name: Run Python and Node tests
+        run: |
+          python -B -m unittest discover -s backend/tests -p 'test_*.py' -v
+          python -B -m unittest discover -s ml/tests -p 'test_*.py' -v
+          python -B -m unittest discover -s deploy/kubernetes/tests -p 'test_*.py' -v
+          node --test loadtest/tests/scenarios.test.mjs
+
+  frontend-checks:
+    name: Frontend lint, type check and dependency audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Require the application package and lockfile
+        shell: bash
+        run: |
+          if [[ ! -f frontend/package.json || ! -f frontend/package-lock.json ]]; then
+            echo '::error::Frontend checks require frontend/package.json and frontend/package-lock.json from the application checkout.'
+            exit 1
+          fi
+      - name: Install locked dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Lint
+        working-directory: frontend
+        run: npm run lint
+      - name: Type check
+        working-directory: frontend
+        run: npm run typecheck
+      - name: Audit production dependencies
+        if: success() || failure()
+        working-directory: frontend
+        run: |
+          if [[ ! -f package-lock.json ]]; then
+            echo '::error::Dependency audit requires the frontend lockfile.'
+            exit 1
+          fi
+          npm audit --omit=dev --audit-level=high
+
+  service-tests:
+    name: PostgreSQL and Redis service tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.7-pg19-trixie
+        ports:
+          - 5432/tcp
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_DB: postgres
+          POSTGRES_PASSWORD: ci-fixture-postgres
+          WHYKART_DB_PASSWORD: ci-fixture-application
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d postgres"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+      redis:
+        image: redis:8.12.0-alpine
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s --health-timeout 3s --health-retries 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14.10'
+      - name: Run service fixtures against the CI containers
+        env:
+          WHYKART_TEST_POSTGRES: ${{ job.services.postgres.id }}
+          WHYKART_TEST_REDIS: ${{ job.services.redis.id }}
+        run: python -B -m unittest discover -s tests/integration -p 'test_*.py' -v
+      - name: Install backend dependencies
+        run: python -m pip install -r backend/requirements.txt
+      - name: Run catalog migration, replay and gift isolation fixtures
+        env:
+          WHYKART_TEST_DATABASE_URL: postgresql+psycopg://whykart:ci-fixture-application@127.0.0.1:${{ job.services.postgres.ports[5432] }}/whykart
+        run: python -B -m unittest discover -s tests/catalog_db -p 'test_*.py' -v
+
+  credential-paths:
+    name: Scan for tracked local credential files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check tracked credential paths
+        shell: bash
+        run: |
+          tracked=$(git ls-files -- '.env' ':(glob)**/.env' 'deploy/kubernetes/overlays/k3d-secrets/.local/**' 'data/local/**' ':(glob)**/2020-Apr.csv' ':(glob)**/2020-Apr.csv.gz')
+          if [[ -n "$tracked" ]]; then
+            echo '::error::Local credential files are tracked. Remove them and rotate any exposed values.'
+            printf '%s\n' "$tracked"
+            exit 1
+          fi
+
+  images:
+    name: Build and check ${{ matrix.name }} image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: backend
+            context: .
+            dockerfile: backend/Dockerfile
+          - name: web
+            context: frontend
+            dockerfile: frontend/Dockerfile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build application image
+        shell: bash
+        env:
+          IMAGE_NAME: whykart-${{ matrix.name }}:ci
+          BUILD_CONTEXT: ${{ matrix.context }}
+          DOCKERFILE: ${{ matrix.dockerfile }}
+        run: |
+          if [[ ! -f "$DOCKERFILE" ]]; then
+            echo "::error::Missing $DOCKERFILE. Restore the Phase 1 image build inputs."
+            exit 1
+          fi
+          docker build --file "$DOCKERFILE" --tag "$IMAGE_NAME" "$BUILD_CONTEXT"
+      - name: Check non-root runtime image configuration
+        shell: bash
+        env:
+          IMAGE_NAME: whykart-${{ matrix.name }}:ci
+        run: |
+          image_user=$(docker image inspect --format '{{.Config.User}}' "$IMAGE_NAME")
+          case "${image_user%%:*}" in
+            ''|root|0) echo '::error::Image runtime user defaults to root.'; exit 1 ;;
+          esac

@@ -1,0 +1,43 @@
+{
+  "apiVersion": "kustomize.config.k8s.io/v1beta1",
+  "kind": "Kustomization",
+  "resources": [
+    "namespace.json",
+    "postgres.json",
+    "postgres-service.json",
+    "redis.json",
+    "redis-service.json",
+    "pgbouncer.json",
+    "pgbouncer-service.json",
+    "policy-default-deny.json",
+    "policy-allow-dns.json",
+    "policy-web.json",
+    "policy-api.json",
+    "policy-consumer.json",
+    "policy-pgbouncer.json",
+    "policy-postgres.json",
+    "policy-redis.json",
+    "policy-migration.json"
+  ],
+  "namespace": "whykart",
+  "configMapGenerator": [
+    {
+      "name": "postgres-init",
+      "files": [
+        "initialize.sql"
+      ]
+    },
+    {
+      "name": "redis-config",
+      "files": [
+        "redis.conf"
+      ]
+    },
+    {
+      "name": "pgbouncer-config",
+      "files": [
+        "pgbouncer.ini"
+      ]
+    }
+  ]
+}

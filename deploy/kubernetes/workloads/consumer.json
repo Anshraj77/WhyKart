@@ -1,0 +1,135 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "name": "consumer"
+  },
+  "spec": {
+    "replicas": 1,
+    "revisionHistoryLimit": 5,
+    "progressDeadlineSeconds": 120,
+    "minReadySeconds": 5,
+    "strategy": {
+      "type": "RollingUpdate",
+      "rollingUpdate": {
+        "maxUnavailable": 0,
+        "maxSurge": 1
+      }
+    },
+    "selector": {
+      "matchLabels": {
+        "app": "consumer"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "consumer"
+        }
+      },
+      "spec": {
+        "automountServiceAccountToken": false,
+        "terminationGracePeriodSeconds": 45,
+        "securityContext": {
+          "runAsNonRoot": true,
+          "runAsUser": 10001,
+          "runAsGroup": 10001,
+          "fsGroup": 10001,
+          "seccompProfile": {
+            "type": "RuntimeDefault"
+          }
+        },
+        "containers": [
+          {
+            "image": "whykart-backend:0.1.0",
+            "imagePullPolicy": "Never",
+            "ports": [
+              {
+                "name": "status",
+                "containerPort": 9100
+              }
+            ],
+            "command": [
+              "python",
+              "-m",
+              "backend.consumer"
+            ],
+            "envFrom": [
+              {
+                "configMapRef": {
+                  "name": "consumer-config"
+                }
+              }
+            ],
+            "env": [
+              {
+                "name": "DATABASE_URL",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "whykart-app-auth",
+                    "key": "DIRECT_DATABASE_URL"
+                  }
+                }
+              },
+              {
+                "name": "REDIS_URL",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "whykart-app-auth",
+                    "key": "REDIS_URL"
+                  }
+                }
+              }
+            ],
+            "resources": {
+              "requests": {
+                "cpu": "100m",
+                "memory": "128Mi"
+              },
+              "limits": {
+                "cpu": "1",
+                "memory": "512Mi"
+              }
+            },
+            "startupProbe": {
+              "httpGet": {
+                "path": "/health/live",
+                "port": "status"
+              },
+              "periodSeconds": 2,
+              "failureThreshold": 45,
+              "timeoutSeconds": 2
+            },
+            "readinessProbe": {
+              "httpGet": {
+                "path": "/health/ready",
+                "port": "status"
+              },
+              "periodSeconds": 5,
+              "failureThreshold": 3,
+              "timeoutSeconds": 2
+            },
+            "livenessProbe": {
+              "httpGet": {
+                "path": "/health/live",
+                "port": "status"
+              },
+              "periodSeconds": 10,
+              "failureThreshold": 3,
+              "timeoutSeconds": 2
+            },
+            "name": "consumer",
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "capabilities": {
+                "drop": [
+                  "ALL"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

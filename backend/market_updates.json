@@ -1,0 +1,16 @@
+{
+  "offers": [
+    {"id":"vivo-x500-launch","brand":"vivo","title":"10% instant discount","description":"On eligible online purchases of the vivo X500 series. The discount and exchange bonus are separate offers.","art":"electronics.smartphone","starts_on":"2026-12-03","show_until":"2026-12-31","expires_on":"2026-12-31","source_url":"https://vivonewsroom.in/press-release/vivo-x500-series-with-advanced-motion-imaging-capabilities-and-originos-7-now-on-sale-with-no-cost-emi-and-exchange-offers/"},
+    {"id":"hp-winter","brand":"HP Store India","title":"₹3,499 protection bundle","description":"Warranty, antivirus and accidental damage protection on eligible HP laptops. Register within 14 days of purchase.","art":"computers.notebook","starts_on":"2026-11-16","show_until":"2026-12-15","expires_on":"2026-12-15","source_url":"https://www.hp.com/in-en/shop/products/laptops/hp-laptop-15-fd0624tu-bv2w3pa-acj"},
+    {"id":"oppo-reno16-bank","brand":"OPPO Store India","title":"Up to ₹9,900 off","description":"Selected credit cards on the 8 GB / 128 GB Reno16 5G. The discount depends on the bank and payment method.","art":"electronics.smartphone","starts_on":"2026-12-01","show_until":"2026-12-08","checked_on":"2026-12-01","source_url":"https://www.oppo.com/in/articles/reno16-series/reno16-details/"},
+    {"id":"woodland-wallet-sale","brand":"Woodland","title":"25% off the classic bifold","description":"The brown leather wallet was listed at ₹1,009 against ₹1,345 on the Woodland store.","art":"accessories.wallet","starts_on":"2026-12-04","show_until":"2026-12-11","checked_on":"2026-12-04","source_url":"https://www.woodlandworldwide.com/product/men-brown-genuine-leather-classic-bifold-wallet"}
+  ],
+  "upcoming": [
+    {"id":"motorola-signature-27","title":"Motorola Signature 27","date":"2026-12-09","art":"electronics.smartphone","description":"India launch announced. Check Motorola for local pricing and availability.","source_url":"https://www.motorola.in/smartphones-motorola-signature-27/p"}
+  ],
+  "collections": [
+    {"id":"laptops","title":"Laptops","products":["msi-modern-14-c7m-105in","hp-15-fd0624tu","apple-macbook-air-m5-13-512gb","msi-katana-15-b13udxk-107in","apple-macbook-pro-m6-14"]},
+    {"id":"mobiles","title":"Mobile phones","products":["oppo-reno16-5g-128gb","vivo-x500-256gb","apple-iphone-17e-256gb","google-pixel-10-256gb","vivo-x500-pro-256gb","apple-iphone-17-256gb"]},
+    {"id":"everyday","title":"Accessories & furniture","products":["logitech-m240-graphite","woodland-brown-bifold","ikea-lack-side-table","ikea-klippan-two-seat","vivo-watch-gt-2"]}
+  ]
+}

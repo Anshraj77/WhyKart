@@ -1,0 +1,91 @@
+.account-page { max-width: 76rem; margin: 0 auto; }
+.account-heading {
+  display: flex;
+  align-items: center;
+  gap: clamp(.8rem, 2vw, 1.4rem);
+  margin-bottom: 1rem;
+  padding: clamp(1.05rem, 3vw, 2.2rem);
+  border: 1px solid #eadbd0;
+  border-radius: 1.2rem;
+  background: #f3e8d9;
+}
+.account-heading-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(2.75rem, 6vw, 4.75rem);
+  aspect-ratio: 1;
+  border-radius: 40% 40% 40% 16%;
+  background: #ffcb63;
+  color: #412658;
+}
+.account-heading-icon svg { width: 52%; height: 52%; }
+.account-heading h1 {
+  font: 500 clamp(2rem, 4.2vw, 3.5rem)/1 Georgia, "Times New Roman", serif;
+  letter-spacing: -.05em;
+}
+.account-heading p { margin: .45rem 0 0; color: var(--muted); line-height: 1.4; }
+.account-grid {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(16.5rem, 1fr) minmax(0, 1.85fr);
+  gap: .85rem;
+}
+.account-grid .order-history { grid-column: 2; grid-row: span 2; }
+.account-panel {
+  min-width: 0;
+  padding: clamp(1rem, 2.2vw, 1.5rem);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: #fffefa;
+}
+.account-panel h2 {
+  margin: 0;
+  color: #3f294e;
+  font: 500 clamp(1.4rem, 2.4vw, 1.9rem)/1.1 Georgia, "Times New Roman", serif;
+  letter-spacing: -.025em;
+}
+.account-panel button { border-radius: 99px; }
+.account-details { display: grid; gap: .55rem; margin-block: .85rem 1.05rem; }
+.account-details > div { display: flex; justify-content: space-between; gap: .6rem; align-items: baseline; }
+.account-details dt { color: var(--muted); }
+.account-details dd { margin: 0; font-weight: 650; text-align: end; }
+.account-settings ul, .account-order-list { list-style: none; margin: .85rem 0 0; padding: 0; }
+.account-settings li + li { margin-top: .45rem; padding-top: .5rem; border-top: 1px solid var(--border); }
+.account-settings a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: .55rem;
+  align-items: center;
+  min-height: 2.4rem;
+  color: var(--brand-dark);
+  text-decoration: none;
+  font-weight: 700;
+}
+.account-settings a:hover span { text-decoration: underline; }
+.account-settings a svg { width: 1.12rem; height: 1.12rem; color: var(--accent); }
+.account-settings p { margin: 0 0 0 1.67rem; color: var(--muted); font-size: .87rem; }
+.account-sign-in { max-width: 37rem; }
+.account-description { margin: .45rem 0 1rem; color: var(--muted); }
+.order-history-message { padding: .9rem 1rem; border-radius: .7rem; background: #f0f1e9; }
+.order-history-message p { margin: 0 0 .5rem; }
+.order-history a, .orders-page > a { color: var(--accent); font-weight: 700; }
+.account-order-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: .45rem 1rem;
+  padding-block: .8rem;
+  border-top: 1px solid var(--border);
+}
+.order-history-meta { display: flex; flex-wrap: wrap; gap: .25rem .65rem; margin-top: .2rem; font-size: .87rem; color: var(--muted); }
+.order-history-price { white-space: nowrap; }
+.order-history-pages, .receipt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.1rem; margin-block: .7rem 0; }
+.orders-page > a { display: inline-block; margin-top: .8rem; }
+
+@media (max-width: 665px) {
+  .account-grid { grid-template-columns: minmax(0, 1fr); }
+  .account-grid .order-history { grid-column: auto; grid-row: auto; }
+  .account-order-list li { grid-template-columns: minmax(0, 1fr) auto; }
+  .account-order-list a { grid-column: 1 / -1; }
+}

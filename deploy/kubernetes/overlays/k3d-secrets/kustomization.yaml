@@ -1,0 +1,43 @@
+{
+  "apiVersion": "kustomize.config.k8s.io/v1beta1",
+  "kind": "Kustomization",
+  "namespace": "whykart",
+  "generatorOptions": {
+    "disableNameSuffixHash": true
+  },
+  "secretGenerator": [
+    {
+      "name": "whykart-postgres-auth",
+      "envs": [
+        ".local/postgres.env"
+      ]
+    },
+    {
+      "name": "whykart-app-auth",
+      "envs": [
+        ".local/app.env"
+      ]
+    },
+    {
+      "name": "whykart-pgbouncer-auth",
+      "envs": [
+        ".local/pgbouncer.env"
+      ],
+      "files": [
+        ".local/userlist.txt"
+      ]
+    },
+    {
+      "name": "whykart-redis-auth",
+      "envs": [
+        ".local/redis.env"
+      ]
+    },
+    {
+      "name": "whykart-redis-acl",
+      "files": [
+        ".local/users.acl"
+      ]
+    }
+  ]
+}

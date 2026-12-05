@@ -1,0 +1,10 @@
+/.env
+/data/local/
+2020-Apr.csv
+2020-Apr.csv.gz
+/.venv/
+/frontend/node_modules/
+/frontend/dist/
+/frontend/playwright-report/
+/frontend/test-results/
+__pycache__/

@@ -1,0 +1,10 @@
+.git
+.venv
+.env
+.env.*
+data/local
+**/2020-Apr.csv
+**/2020-Apr.csv.gz
+**/__pycache__
+**/node_modules
+**/.local

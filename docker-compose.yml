@@ -1,0 +1,126 @@
+name: whykart
+
+x-backend: &backend
+  image: whykart-backend:0.1.0
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+  environment: &backend-environment
+    DATABASE_URL: postgresql+psycopg://whykart:${WHYKART_DB_PASSWORD:?Run python deploy/local_setup.py}@pgbouncer:6432/whykart
+    DIRECT_DATABASE_URL: postgresql+psycopg://whykart:${WHYKART_DB_PASSWORD:?Run python deploy/local_setup.py}@postgres:5432/whykart
+    REDIS_URL: redis://:${REDIS_PASSWORD:?Run python deploy/local_setup.py}@redis:6379/0
+    SECRET_KEY: ${SECRET_KEY:?Run python deploy/local_setup.py}
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg19-trixie
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run python deploy/local_setup.py}
+      WHYKART_DB_PASSWORD: ${WHYKART_DB_PASSWORD:?Run python deploy/local_setup.py}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./deploy/kubernetes/infrastructure/initialize.sql:/docker-entrypoint-initdb.d/01-whykart.sql:ro
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.26.1-p0
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - |
+        umask 077
+        printf '"whykart" "%s"\n' "$$PGPASSWORD" > /tmp/whykart-users.txt
+        sed 's@/etc/whykart/pgbouncer-auth/userlist.txt@/tmp/whykart-users.txt@' /etc/whykart/pgbouncer.ini > /tmp/whykart-pgbouncer.ini
+        exec pgbouncer /tmp/whykart-pgbouncer.ini
+    user: '70:70'
+    environment:
+      PGPASSWORD: ${WHYKART_DB_PASSWORD:?Run python deploy/local_setup.py}
+    volumes:
+      - ./deploy/kubernetes/infrastructure/pgbouncer.ini:/etc/whykart/pgbouncer.ini:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, psql, -XqAt, -h, 127.0.0.1, -p, '6432', -U, whykart, -d, whykart, -c, SELECT 1]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:8.12.0-alpine
+    command: [/bin/sh, -ec, 'exec docker-entrypoint.sh redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction --requirepass "$$REDISCLI_AUTH"']
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Run python deploy/local_setup.py}
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: [CMD, redis-cli, --raw, ping]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  api:
+    <<: *backend
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        python -m alembic upgrade head
+        python -m backend.catalog_load --seed /local/catalog.jsonl
+        exec gunicorn --bind=0.0.0.0:8000 --workers=1 --threads=8 'backend.app:create_app()'
+    volumes:
+      - type: bind
+        source: ./data/local/catalog.jsonl
+        target: /local/catalog.jsonl
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/ready', timeout=2)"]
+      interval: 5s
+      start_period: 15s
+      timeout: 3s
+      retries: 20
+
+  consumer:
+    <<: *backend
+    command: [python, -m, backend.consumer]
+    environment:
+      <<: *backend-environment
+      METRICS_PORT: '9100'
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://127.0.0.1:9100/metrics', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  web:
+    image: whykart-web:0.1.0
+    build: ./frontend
+    ports:
+      - '127.0.0.1:${WHYKART_PORT:-8080}:8080'
+    depends_on:
+      api:
+        condition: service_healthy
+      consumer:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:8080/healthz']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:
+  redis-data:

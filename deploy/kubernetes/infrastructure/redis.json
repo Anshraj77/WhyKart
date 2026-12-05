@@ -1,0 +1,167 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "StatefulSet",
+  "metadata": {
+    "name": "redis"
+  },
+  "spec": {
+    "serviceName": "redis",
+    "replicas": 1,
+    "selector": {
+      "matchLabels": {
+        "app": "redis"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "redis"
+        }
+      },
+      "spec": {
+        "automountServiceAccountToken": false,
+        "terminationGracePeriodSeconds": 40,
+        "securityContext": {
+          "runAsNonRoot": true,
+          "runAsUser": 999,
+          "runAsGroup": 999,
+          "fsGroup": 999,
+          "seccompProfile": {
+            "type": "RuntimeDefault"
+          }
+        },
+        "containers": [
+          {
+            "image": "redis:8.12.0-alpine",
+            "ports": [
+              {
+                "name": "redis",
+                "containerPort": 6379
+              }
+            ],
+            "command": [
+              "redis-server",
+              "/etc/whykart/redis/redis.conf"
+            ],
+            "env": [
+              {
+                "name": "REDISCLI_AUTH",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "whykart-redis-auth",
+                    "key": "REDISCLI_AUTH"
+                  }
+                }
+              }
+            ],
+            "resources": {
+              "requests": {
+                "cpu": "100m",
+                "memory": "192Mi"
+              },
+              "limits": {
+                "cpu": "1",
+                "memory": "768Mi"
+              }
+            },
+            "startupProbe": {
+              "exec": {
+                "command": [
+                  "sh",
+                  "-ec",
+                  "test \"$(redis-cli ping)\" = PONG"
+                ]
+              },
+              "periodSeconds": 2,
+              "failureThreshold": 45,
+              "timeoutSeconds": 3
+            },
+            "readinessProbe": {
+              "exec": {
+                "command": [
+                  "sh",
+                  "-ec",
+                  "test \"$(redis-cli ping)\" = PONG"
+                ]
+              },
+              "periodSeconds": 5,
+              "failureThreshold": 3,
+              "timeoutSeconds": 3
+            },
+            "livenessProbe": {
+              "exec": {
+                "command": [
+                  "sh",
+                  "-ec",
+                  "test \"$(redis-cli ping)\" = PONG"
+                ]
+              },
+              "periodSeconds": 10,
+              "failureThreshold": 3,
+              "timeoutSeconds": 3
+            },
+            "volumeMounts": [
+              {
+                "name": "data",
+                "mountPath": "/data"
+              },
+              {
+                "name": "config",
+                "mountPath": "/etc/whykart/redis",
+                "readOnly": true
+              },
+              {
+                "name": "auth",
+                "mountPath": "/etc/whykart/redis-auth",
+                "readOnly": true
+              }
+            ],
+            "name": "redis",
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "capabilities": {
+                "drop": [
+                  "ALL"
+                ]
+              }
+            }
+          }
+        ],
+        "volumes": [
+          {
+            "name": "config",
+            "configMap": {
+              "name": "redis-config",
+              "defaultMode": 420
+            }
+          },
+          {
+            "name": "auth",
+            "secret": {
+              "secretName": "whykart-redis-acl",
+              "defaultMode": 288
+            }
+          }
+        ]
+      }
+    },
+    "volumeClaimTemplates": [
+      {
+        "metadata": {
+          "name": "data"
+        },
+        "spec": {
+          "accessModes": [
+            "ReadWriteOnce"
+          ],
+          "storageClassName": "local-path",
+          "resources": {
+            "requests": {
+              "storage": "2Gi"
+            }
+          }
+        }
+      }
+    ]
+  }
+}

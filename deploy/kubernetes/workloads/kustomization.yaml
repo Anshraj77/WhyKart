@@ -1,0 +1,31 @@
+{
+  "apiVersion": "kustomize.config.k8s.io/v1beta1",
+  "kind": "Kustomization",
+  "resources": [
+    "api.json",
+    "api-service.json",
+    "web.json",
+    "web-service.json",
+    "consumer.json",
+    "consumer-service.json",
+    "api-hpa.json",
+    "api-pdb.json"
+  ],
+  "configMapGenerator": [
+    {
+      "name": "api-config",
+      "literals": [
+        "APP_ENV=local",
+        "GUNICORN_CMD_ARGS=--bind 0.0.0.0:8000 --workers 2 --graceful-timeout 30 --timeout 40",
+        "PROMETHEUS_MULTIPROC_DIR=/var/run/whykart-metrics"
+      ]
+    },
+    {
+      "name": "consumer-config",
+      "literals": [
+        "APP_ENV=local",
+        "METRICS_PORT=9100"
+      ]
+    }
+  ]
+}
