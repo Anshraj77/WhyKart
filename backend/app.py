@@ -21,6 +21,9 @@ from .metrics import ApiMetrics
 from .runtime import CATEGORY, database, demo_amount_minor, dump, now, profile_for, query, redis_connection, save_profile
 from .shopper_controls import MAX_INTEREST_WEIGHT, ShopperProfile
 
+from functools import lru_cache
+from werkzeug.local import LocalProxy
+
 
 def create_app(engine=None, redis=None):
     app = Flask(__name__)
@@ -41,7 +44,14 @@ def create_app(engine=None, redis=None):
                       SESSION_COOKIE_SECURE=hosted or os.getenv('SECURE_COOKIES') == '1',
                       TRUSTED_HOSTS=[*public_hosts, '127.0.0.1'] if hosted else None)
     engine = engine if engine is not None else database()
-    redis = redis if redis is not None else redis_connection()
+    @lru_cache(maxsize=1)
+    def get_redis():
+        try:
+            return redis_connection()
+        except (KeyError, ValueError):
+            abort(503, description="Redis is unavailable.")
+
+    redis = redis if redis is not None else LocalProxy(get_redis)
     registry = prometheus_client.CollectorRegistry()
     metrics = ApiMetrics(prometheus_client, registry)
     scope_tokens = URLSafeTimedSerializer(app.secret_key, salt='whykart-event-scope')
