@@ -43,3 +43,12 @@ class VercelHostingTests(unittest.TestCase):
         hosted = self.client(APP_ENV='hosted', WHYKART_PUBLIC_HOST='shop.example.com')
         self.assertEqual(hosted.get('/metrics', base_url='http://127.0.0.1').status_code, 200)
         self.assertEqual(hosted.get('/api/metrics', base_url='https://shop.example.com').status_code, 404)
+
+    def test_full_catalog_keeps_production_security(self):
+        client = self.client(VERCEL_ENV='production', VERCEL_URL='why-production.vercel.app',
+                             WHYKART_CATALOG_MODE='full')
+        base = 'https://why-production.vercel.app'
+        with patch('backend.catalog.storefront_market', return_value={'offers': []}):
+            self.assertEqual(client.get('/api/catalog/market', base_url=base).json, {'offers': []})
+        self.assertEqual(client.get('/api/admin/metrics', base_url=base).status_code, 404)
+        self.assertTrue(client.application.config['SESSION_COOKIE_SECURE'])

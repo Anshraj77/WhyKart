@@ -56,7 +56,8 @@ def create_app(engine=None, redis=None):
     metrics = ApiMetrics(prometheus_client, registry)
     scope_tokens = URLSafeTimedSerializer(app.secret_key, salt='whykart-event-scope')
     cursors = URLSafeTimedSerializer(app.secret_key, salt='whykart-feed-cursor')
-    app.register_blueprint(catalog_routes(engine, app.secret_key, hosted=hosted))
+    fictional_catalog = hosted and os.getenv('WHYKART_CATALOG_MODE') != 'full'
+    app.register_blueprint(catalog_routes(engine, app.secret_key, hosted=fictional_catalog))
 
     @app.before_request
     def start_timer():

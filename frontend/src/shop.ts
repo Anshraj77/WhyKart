@@ -4,6 +4,7 @@ export type CatalogFilters = { search: string; department: string; collection: s
 export type DeliveryLocation = { city: string; pincode: string };
 export const defaultLocation: DeliveryLocation = { city: 'New Delhi', pincode: '110001' };
 export const hostedDemo = import.meta.env.VITE_WHYKART_HOSTED === '1';
+export const fictionalCatalog = hostedDemo && import.meta.env.VITE_WHYKART_CATALOG_MODE !== 'full';
 
 export function catalogUrl({ search, department, collection, budget, sort, cursor }: CatalogFilters, endpoint = '/search') {
   const params = new URLSearchParams();

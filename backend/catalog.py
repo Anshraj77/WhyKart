@@ -141,7 +141,7 @@ def catalog_routes(engine, secret_key, *, hosted=False):
         except ValueError:
             abort(404, description='Product not found.')
         with engine.connect() as connection:
-            row = query(connection, f'SELECT {PRODUCT_FIELDS} FROM products WHERE id=:id', id=item).mappings().one_or_none()
+            row = query(connection, f'SELECT {PRODUCT_FIELDS}, source FROM products WHERE id=:id', id=item).mappings().one_or_none()
         if row is None:
             abort(404, description='Product not found.')
         return product(row)

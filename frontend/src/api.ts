@@ -1,4 +1,5 @@
 export type Product = {
+  source?: string;
   product_id: string;
   source_product_id: string;
   display_name: string;

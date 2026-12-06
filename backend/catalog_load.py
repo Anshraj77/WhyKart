@@ -5,10 +5,10 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 import json
-import os
 from pathlib import Path
 
 from .hosted_catalog import HOSTED_SOURCE, hosted_products
+from .runtime import database_url
 
 
 REQUIRED_TEXT = ("source", "source_file", "source_product_id", "display_name", "image_placeholder_label")
@@ -154,12 +154,13 @@ def main() -> None:
     source.add_argument("--seed", type=Path)
     source.add_argument("--hosted", action="store_true", help="Load the fictional public demo catalog")
     args = parser.parse_args()
-    database_url = os.environ.get("DIRECT_DATABASE_URL") or os.environ.get("DATABASE_URL")
-    if not database_url:
-        parser.error("Set DIRECT_DATABASE_URL before importing the catalog")
+    try:
+        import_url = database_url(direct=True)
+    except KeyError:
+        parser.error("Set DIRECT_DATABASE_URL or DATABASE_URL_UNPOOLED before importing the catalog")
     try:
         seed = None if args.hosted else args.seed or Path('data/local/catalog.jsonl')
-        count = load_catalog(seed, database_url, include_electronics=not args.hosted, include_market=not args.hosted)
+        count = load_catalog(seed, import_url, include_electronics=not args.hosted, include_market=not args.hosted)
     except (OSError, ValueError) as error:
         parser.exit(2, f"Catalog load failed: {error}\n")
     print(f"Processed {count:,} catalog records.")

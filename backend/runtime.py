@@ -22,9 +22,18 @@ def now():
     return datetime.now(UTC)
 
 
+def database_url(*, direct=False):
+    url = os.environ['DATABASE_URL'] if not direct else (
+        os.getenv('DIRECT_DATABASE_URL') or os.getenv('DATABASE_URL_UNPOOLED') or os.environ['DATABASE_URL']
+    )
+    scheme, separator, address = url.partition('://')
+    if scheme in ('postgres', 'postgresql'):
+        return 'postgresql+psycopg' + separator + address
+    return url
+
+
 def database(direct=False):
-    key = 'DIRECT_DATABASE_URL' if direct and os.getenv('DIRECT_DATABASE_URL') else 'DATABASE_URL'
-    return create_engine(os.environ[key], poolclass=NullPool, hide_parameters=True,
+    return create_engine(database_url(direct=direct), poolclass=NullPool, hide_parameters=True,
                          connect_args={'prepare_threshold': None, 'connect_timeout': 3, 'client_encoding': 'UTF8'})
 
 

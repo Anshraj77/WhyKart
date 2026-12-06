@@ -3,7 +3,7 @@ import { api, track, type MarketPreview, type Page, type Product } from './api';
 import { CategoryArtwork, ProductImage, productTitle } from './ProductMedia';
 import { HeroCarousel } from './HeroCarousel';
 import { openProduct, ProductRail, useShopping } from './MarketplaceUI';
-import { departmentLabel, historyKey, hostedDemo, productOffers, readStored } from './shop';
+import { departmentLabel, fictionalCatalog, historyKey, productOffers, readStored } from './shop';
 import discoveryPhoto from './catalog-art/discovery-studio.jpg';
 
 export const departmentArtwork: Record<string, string> = {
@@ -150,7 +150,7 @@ export function Storefront({ startingAmount, signedIn, market, marketError, hide
       <ProductRail title="Recently viewed" items={viewed} hide={hide} compact />
     </div>
   </>;
-  if (hostedDemo) return <>{discovery}<ProductRail title="Demo picks under ₹1,000"
+  if (fictionalCatalog) return <>{discovery}<ProductRail title="Demo picks under ₹1,000"
     items={budgetPicks || []} hide={hide} href="/offers" />{children}</>;
 
   return <>{discovery}

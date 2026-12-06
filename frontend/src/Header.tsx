@@ -3,7 +3,7 @@ import { api, type Page, type Product, type Profile } from './api';
 import { CategoryArtwork, productTitle } from './ProductMedia';
 import { departmentArtwork } from './Storefront';
 import { Icon, Modal, useShopping } from './MarketplaceUI';
-import { catalogUrl, departmentLabel, hostedDemo, readStored, writeStored, type CatalogFilters, type DeliveryLocation } from './shop';
+import { catalogUrl, departmentLabel, fictionalCatalog, hostedDemo, readStored, writeStored, type CatalogFilters, type DeliveryLocation } from './shop';
 import whykartMark from './whykart-mark.png';
 import './Header.css';
 
@@ -156,7 +156,7 @@ export function Header({ profile, filters, departments, page, count, pending, on
         {profile ? <button type="button" className="quick-gift" aria-pressed={profile.gift_mode} disabled={pending} onClick={onGift}>Gift mode</button>
           : <a className="quick-gift" href="/algorithm">Gift mode</a>}
         <a href="/offers" aria-current={page === '/offers' ? 'page' : undefined}>Today's deals</a>
-        {!hostedDemo && <><a href="/#new-arrivals">New this week</a><a href="/#launch-calendar">Coming soon</a></>}
+        {!fictionalCatalog && <><a href="/#new-arrivals">New this week</a><a href="/#launch-calendar">Coming soon</a></>}
       </nav></div>
     </header>
     <nav className="mobile-bottom" aria-label="Mobile navigation">
@@ -212,7 +212,7 @@ export function HelpPage() {
     { id: 'about', title: 'How WhyKart works', content: <p>Browse products or sign in to see picks in For You. Open Shopping Preferences from <a href="/account">My Account</a> to review, change or reset your interests.</p> },
     { id: 'checkout', title: 'Checkout and returns', content: <p>WhyKart simulates checkout. Your demo receipt is available from Returns & orders. Demo purchases have no payment collection or shipping.</p> },
     { id: 'privacy', title: 'Privacy and gift mode', content: <p>Gift mode uses a separate temporary browsing profile. Wishlist, recent searches and your delivery preference are kept in your browser.</p> },
-    { id: 'catalog', title: 'Products and pricing', content: <p>{hostedDemo
+    { id: 'catalog', title: 'Products and pricing', content: <p>{fictionalCatalog
       ? 'This catalog contains fictional products, illustrations and simulated prices.'
       : 'Product cards identify launch prices, retailer snapshots and demo amounts. Retailer terms and eligibility appear in the linked offers.'}</p> },
   ];
