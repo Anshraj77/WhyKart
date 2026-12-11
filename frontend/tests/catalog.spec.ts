@@ -24,7 +24,9 @@ test('browse a department, search and page through sorted results on mobile', as
   expect(firstLinks).not.toContain(await nextLink.getAttribute('href'));
   const secondPage = page.url();
   await nextLink.click();
-  await expect(page.getByText(/^Historical price .+ currency unverified$/)).toBeVisible();
+  const historicalPrice = page.locator('p').filter({ hasText: /^Historical price .+ currency unverified/ });
+  await expect(historicalPrice).toBeVisible();
+  await expect(historicalPrice.getByRole('link', { name: 'REES46' })).toBeVisible();
   const gallery = page.getByRole('button', { name: 'Zoom product image' });
   await expect(gallery.getByText('Category illustration').or(gallery.getByText('Image unavailable (placeholder)'))).toBeVisible();
   await page.getByRole('link', { name: /Back to shopping/ }).click();

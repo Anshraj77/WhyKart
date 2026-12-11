@@ -50,9 +50,12 @@ test.describe('touch carousel', () => {
     await expect(carousel).toBeVisible();
     await carousel.getByRole('button', { name: 'Resume banner rotation' }).click();
     await expect(carousel.getByRole('button', { name: 'Pause banner rotation' })).toBeVisible();
-    const bounds = await carousel.boundingBox();
+    const banner = carousel.locator('#home-promotion');
+    await banner.scrollIntoViewIfNeeded();
+    const bounds = await banner.boundingBox();
     if (!bounds) throw new Error('The promotion has no rendered bounds.');
-    const y = Math.round(bounds.y + bounds.height / 3);
+    const viewportHeight = page.viewportSize()!.height;
+    const y = Math.round((Math.max(0, bounds.y) + Math.min(viewportHeight, bounds.y + bounds.height)) / 2);
     const x = Math.round(bounds.x + bounds.width * .8);
     const end = Math.round(bounds.x + bounds.width * .2);
     const cdp = await page.context().newCDPSession(page);

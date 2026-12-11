@@ -1,15 +1,39 @@
-/.env
-/.env.*
-!/.env.example
-/.vercel/
-/data/local/
-2020-Apr.csv
-2020-Apr.csv.gz
-/.venv/
-/frontend/node_modules/
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Vercel and Neon
+.vercel/
+.neon
+
+# Python virtual environments
+.venv/
+.venv-1/
+venv/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Node.js dependencies
+node_modules/
+
+# Frontend builds and testing
 /frontend/dist/
 /frontend/playwright-report/
 /frontend/test-results/
-__pycache__/
-.neon
-node_modules/
+
+# Local data and datasets
+/data/local/
+2020-Apr.csv
+2020-Apr.csv.gz
+
+# Logs
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db

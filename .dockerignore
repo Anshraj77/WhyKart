@@ -1,6 +1,9 @@
 .git
 .venv
+.venv-*
+venv
 .vercel
+.neon
 .env
 .env.*
 data/local

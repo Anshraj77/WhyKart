@@ -2,9 +2,10 @@
 
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from backend.app import create_app
+from backend.shopper_controls import ShopperProfile
 
 
 class VercelHostingTests(unittest.TestCase):
@@ -12,6 +13,32 @@ class VercelHostingTests(unittest.TestCase):
         # These requests exercise routing and security checks without opening storage connections.
         with patch.dict(os.environ, {'SECRET_KEY': 'testing-only-secret-for-hosted-mode', **environment}, clear=True):
             return create_app(engine=object(), redis=object()).test_client()
+
+    def test_missing_secret_reports_the_required_configuration(self):
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaisesRegex(RuntimeError, 'SECRET_KEY'):
+                create_app(engine=object(), redis=object())
+
+    def test_feed_falls_back_when_redis_is_missing_or_misconfigured(self):
+        for redis_env in ({}, {'REDIS_URL': 'https://redis.example.com'}):
+            with self.subTest(configured=bool(redis_env)), patch.dict(os.environ, {
+                'SECRET_KEY': 'testing-only-secret', **redis_env,
+            }, clear=True):
+                engine = MagicMock()
+                client = create_app(engine=engine).test_client()
+                with client.session_transaction() as session:
+                    session['demo'] = 'demo-session'
+                with patch('backend.app.profile_for', return_value=ShopperProfile()), \
+                        patch('backend.feed_service.query') as query, \
+                        patch('backend.feed_service.recent_events', return_value=[]), \
+                        patch('backend.feed_service.shortlist', return_value=([], {})):
+                    query.return_value.scalar.return_value = 0
+                    query.return_value.mappings.return_value.one.return_value = {'id': 'fallback', 'pages': []}
+                    response = client.get('/api/feed')
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json['items'], [])
+                metrics = client.get('/api/metrics').text
+                self.assertIn('whykart_feed_fallbacks_total{reason="cache_unavailable"} 1.0', metrics)
 
     def test_preview_uses_its_vetted_hostnames_and_hosted_api(self):
         client = self.client(VERCEL_ENV='preview', VERCEL_URL='why-preview.vercel.app',

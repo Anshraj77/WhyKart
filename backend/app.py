@@ -9,7 +9,7 @@ from uuid import uuid4
 from flask import Flask, Response, abort, g, request, session
 from itsdangerous import BadData, URLSafeTimedSerializer
 import prometheus_client
-from redis.exceptions import RedisError
+from redis.exceptions import ConnectionError as RedisConnectionError, RedisError
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.exceptions import HTTPException
 
@@ -30,26 +30,31 @@ def create_app(engine=None, redis=None):
     vercel_env = os.getenv('VERCEL_ENV')
     vercel_hosted = vercel_env in ('preview', 'production')
     hosted = vercel_hosted or os.getenv('APP_ENV') == 'hosted'
-    secret_key = os.environ['SECRET_KEY']
+    secret_key = os.getenv('SECRET_KEY')
+    if not secret_key:
+        raise RuntimeError('Set SECRET_KEY to a stable session secret for this environment.')
     public_hosts = [os.getenv('WHYKART_PUBLIC_HOST')]
     if vercel_hosted:
         public_hosts.extend((os.getenv('VERCEL_URL'), os.getenv('VERCEL_BRANCH_URL')))
     if vercel_env == 'production':
         public_hosts.append(os.getenv('VERCEL_PROJECT_PRODUCTION_URL'))
     public_hosts = [host for host in public_hosts if host]
-    if hosted and (not public_hosts or len(secret_key) < 32):
-        raise RuntimeError('Set a hosted hostname and a generated session secret.')
+    if hosted and len(secret_key) < 32:
+        raise RuntimeError('Set SECRET_KEY to a generated secret of at least 32 characters for hosted deployments.')
+    if hosted and not public_hosts:
+        raise RuntimeError('Enable the Vercel system environment variables or set WHYKART_PUBLIC_HOST.')
     app.config.update(SECRET_KEY=secret_key, MAX_CONTENT_LENGTH=64_000,
                       SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax',
                       SESSION_COOKIE_SECURE=hosted or os.getenv('SECURE_COOKIES') == '1',
                       TRUSTED_HOSTS=[*public_hosts, '127.0.0.1'] if hosted else None)
     engine = engine if engine is not None else database()
+
     @lru_cache(maxsize=1)
     def get_redis():
         try:
             return redis_connection()
         except (KeyError, ValueError):
-            abort(503, description="Redis is unavailable.")
+            raise RedisConnectionError('Set REDIS_URL to a Redis TCP connection URL.') from None
 
     redis = redis if redis is not None else LocalProxy(get_redis)
     registry = prometheus_client.CollectorRegistry()

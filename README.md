@@ -30,6 +30,7 @@ Use PowerShell in the project directory. Start Docker Desktop with its Linux eng
 Set-Location "$env:USERPROFILE\Downloads\WhyKart"
 $docker = (Get-Command docker -ErrorAction SilentlyContinue).Source
 if (-not $docker) { $docker = "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin\docker.exe" }
+& $docker desktop start
 & $docker version
 python -B deploy/local_setup.py --source "$env:USERPROFILE\Downloads\2020-Apr.csv"
 & $docker compose up --build -d --wait
@@ -37,7 +38,19 @@ python -B deploy/local_setup.py --source "$env:USERPROFILE\Downloads\2020-Apr.cs
 Invoke-RestMethod http://127.0.0.1:8080/api/health/ready
 ```
 
-Open [WhyKart on localhost](http://127.0.0.1:8080). Setup reuses an existing local catalog and credentials. On first start, the API applies both migrations and loads the mounted seed. The API and worker use the same backend image. Browser traffic is bound to loopback. To stop the services while keeping their volumes, run `& $docker compose stop`.
+Open [WhyKart on localhost](http://127.0.0.1:8080). Setup reuses an existing local catalog and credentials. At startup, the API applies pending migrations and reloads the mounted catalog seed. The API and worker use the same backend image. Browser traffic is bound to loopback. To stop the services while keeping their volumes, run `& $docker compose stop`.
+
+If Compose reports that `pgbouncer` is unhealthy, run `& $docker compose logs --tail 30 pgbouncer`. PostgreSQL initializes the `whykart` role when it creates the volume. If the log reports `password authentication failed for user "whykart"` after changing or recreating `.env`, the following commands synchronize the role in the existing **local** volume using the current `WHYKART_DB_PASSWORD`.
+
+```powershell
+& $docker compose up -d --wait postgres
+@'
+\getenv app_password WHYKART_DB_PASSWORD
+ALTER ROLE whykart PASSWORD :'app_password';
+'@ | & $docker compose exec -T -u postgres postgres psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres
+& $docker compose up -d --build --wait
+Invoke-RestMethod http://127.0.0.1:8080/api/health/ready
+```
 
 ## Tests
 

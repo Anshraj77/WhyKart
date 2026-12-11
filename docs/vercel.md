@@ -20,6 +20,17 @@ To keep an approved full catalog in the same database, run `python -m backend.ca
 
 The production Vercel deployment runs `backend.consumer` as a daemon in `iad1` with the same demo PostgreSQL and Redis stores. Its blocking TCP reads wake when events arrive. It uses a longer wait and runs stream maintenance less often to reduce Redis command usage while idle. Daemons start when a deployment is promoted to production. Run `python -m backend.consumer` separately for local development. [Vercel Daemons](https://vercel.com/docs/daemons)
 
+Vercel takes an environment variable snapshot for each deployment. After changing Production variables, build a new Production deployment. A deployment marked `Ready` has finished building. Check its API before sending the public domain to it, especially if the domain currently points to an earlier build.
+
+```sh
+npx --yes vercel@68.6.0 deploy --prod --skip-domain
+npx --yes vercel@68.6.0 curl /api/health/live --deployment <deployment-url>
+npx --yes vercel@68.6.0 curl /api/health/ready --deployment <deployment-url>
+npx --yes vercel@68.6.0 promote <deployment-url>
+```
+
+Check `/api/health/ready` again using the public domain. If Vercel returns `FUNCTION_INVOCATION_FAILED`, inspect the function logs for the first startup error. If readiness succeeds and events fail, check the daemon logs and validate the `REDIS_URL` TCP credentials in that environment. [Vercel environment variables](https://vercel.com/docs/environment-variables) · [Vercel CLI promotion](https://vercel.com/docs/cli/promote)
+
 On Hobby, a continuously running 1 GiB daemon can reach the team's monthly memory quota in about 17 days. Vercel stops Hobby daemons when either monthly quota is exhausted. Browsing can keep working while event processing and feed adaptation wait for the worker to resume. [Vercel Daemon quotas](https://vercel.com/docs/daemons/limits)
 
 ## Verify locally and on a preview

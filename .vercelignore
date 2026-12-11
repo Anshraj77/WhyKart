@@ -1,11 +1,14 @@
-/.env
-/.env.*
+.env
+.env.*
+/.neon
 /.vercel/
 /.venv/
+/.venv-*/
+/venv/
 /data/
 2020-Apr.csv
 2020-Apr.csv.gz
-/frontend/node_modules/
+node_modules/
 /frontend/dist/
 /frontend/playwright-report/
 /frontend/test-results/

@@ -57,7 +57,7 @@ services:
     volumes:
       - redis-data:/data
     healthcheck:
-      test: [CMD, redis-cli, --raw, ping]
+      test: [CMD, redis-cli, -e, --raw, ping]
       interval: 3s
       timeout: 2s
       retries: 20
