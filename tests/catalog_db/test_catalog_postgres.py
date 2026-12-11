@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from alembic import command
@@ -58,6 +58,38 @@ class CatalogPostgresTests(TestCase):
             load_catalog(None, self.scoped_dsn)
         with self.engine.connect() as connection:
             self.assertEqual(connection.exec_driver_sql('SELECT count(*) FROM products').scalar_one(), expected)
+
+    def test_account_deletion_removes_durable_data_and_drops_late_events(self):
+        load_catalog(None, self.scoped_dsn)
+        redis = Mock()
+        redis.eval.return_value = 1
+        with patch.dict(os.environ, {'SECRET_KEY': 'test-only-account-session-secret'}, clear=True):
+            client = create_app(engine=self.engine, redis=redis).test_client()
+        password = 'catalog test passphrase'
+        self.assertEqual(client.post('/api/auth/register', json={'username': 'fixture-shopper', 'password': password}).status_code, 201)
+        with self.engine.begin() as connection:
+            shopper_id, hashed = connection.exec_driver_sql('SELECT shopper_id, password_hash FROM shopper_accounts').one()
+            self.assertTrue(hashed.startswith('scrypt:'))
+            product_id = connection.exec_driver_sql('SELECT min(id) FROM products').scalar_one()
+            connection.execute(text('''INSERT INTO feed_snapshots(id, session_id, scope, profile_revision, cache_key, pages, expires_at)
+                VALUES('fixture', :id, '', 0, 'whykart:fixture-snapshot', '[]', now() + interval '5 minutes')'''), {'id': shopper_id})
+        at = datetime.now(UTC)
+        event = {'event_id': str(uuid4()), 'session_id': shopper_id, 'product_id': product_id, 'event_type': 'view',
+                 'occurred_at': at.isoformat(), 'received_at': at.isoformat(), 'browsing_context': 'regular',
+                 'gift_profile_id': '', 'dwell_ms': None}
+        self.assertEqual(store_event(self.engine, event), 1)
+        self.assertEqual(client.post('/api/cart', json={'action': 'add', 'product_id': product_id}).status_code, 200)
+        draft = client.post('/api/checkout', json={}).json
+        self.assertEqual(client.post(f"/api/checkout/{draft['order_id']}/pay", json={}).status_code, 200)
+        self.assertEqual(client.post('/api/auth/delete', json={'password': password, 'confirm': False}).status_code, 400)
+        self.assertEqual(client.post('/api/auth/delete', json={'password': password, 'confirm': True}).status_code, 200)
+        self.assertIsNone(store_event(self.engine, event | {'event_id': str(uuid4())}))
+        with self.engine.connect() as connection:
+            for table in ('shopper_sessions', 'shopper_accounts', 'demo_shoppers', 'demo_cart', 'demo_orders',
+                          'feed_snapshots', 'scope_versions', 'interaction_events', 'eligible_training_events'):
+                with self.subTest(table=table):
+                    self.assertEqual(connection.exec_driver_sql(f'SELECT count(*) FROM {table}').scalar_one(), 0)
+        self.assertIn('whykart:fixture-snapshot', redis.delete.call_args.args)
 
     def test_migrate_import_twice_and_roll_back_bad_record(self):
         engine = self.engine

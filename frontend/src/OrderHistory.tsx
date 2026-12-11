@@ -34,7 +34,7 @@ export function OrderHistory() {
   const items = result.data?.items;
   return <section ref={section} className="order-history account-panel" id="order-history" aria-labelledby="order-history-title">
     <h2 id="order-history-title">Order history</h2>
-    <p className="account-description">View receipts for your completed demo purchases.</p>
+    <p className="account-description">View receipts and download printable invoices for your completed demo purchases.</p>
     {result.failed ? <div className="order-history-message">
       <p role="alert">We couldn’t load your orders.</p>
       <button type="button" className="secondary" onClick={() => { setResult({}); setAttempt((value) => value + 1); }}>
@@ -50,7 +50,10 @@ export function OrderHistory() {
           </div>
         </div>
         {showPrices && <strong className="order-history-price">{demoPrice(order.amount_minor)}</strong>}
-        <a href={`/checkout/${order.order_id}/confirmation`}>View receipt</a>
+        <div className="order-history-actions">
+          <a href={`/checkout/${order.order_id}/confirmation`}>View receipt</a>
+          <a href={`/api/checkout/${order.order_id}/invoice`} download>Download invoice</a>
+        </div>
       </li>)}</ul>}
     {(cursor || result.data?.next_cursor) && <nav aria-label="Order history pages" className="order-history-pages">
       {cursor && <a href={historyLink()}>Newest orders</a>}

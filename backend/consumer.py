@@ -30,6 +30,10 @@ return 1
 
 def store_event(engine, event):
     with engine.begin() as connection:
+        if not query(connection, 'SELECT 1 FROM demo_shoppers WHERE id=:id FOR KEY SHARE',
+                     id=event['session_id']).scalar():
+            # An accepted event may still be queued when an account is deleted.
+            return None
         inserted = query(connection, '''INSERT INTO interaction_events
             (event_id,session_id,product_id,event_type,occurred_at,received_at,browsing_context,gift_profile_id,dwell_ms)
             VALUES (CAST(:event_id AS uuid),:session_id,:product_id,:event_type,CAST(:occurred_at AS timestamptz),
@@ -57,7 +61,9 @@ def update_projection(engine, redis, event):
     identifier, scope = event['session_id'], event['gift_profile_id']
     with engine.connect().execution_options(isolation_level='REPEATABLE READ') as connection:
         revision = query(connection, 'SELECT revision FROM scope_versions WHERE session_id=:id AND scope=:scope',
-                         id=identifier, scope=scope).scalar_one()
+                         id=identifier, scope=scope).scalar_one_or_none()
+        if revision is None:
+            return
         events = scoped_events(connection, identifier, scope, now())
     redis.eval(PROJECT, 1, session_key(identifier, scope), revision, dump([asdict(item) for item in events]))
 

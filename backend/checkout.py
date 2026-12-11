@@ -3,9 +3,10 @@
 from datetime import datetime, timedelta
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
-from flask import Blueprint, abort, current_app, request
+from flask import Blueprint, Response, abort, current_app, request
 from itsdangerous import BadData, URLSafeSerializer
 
+from .invoice import invoice_html
 from .runtime import PRODUCT_FIELDS, dump, now, product, profile_for, query
 
 
@@ -99,6 +100,19 @@ def checkout_routes(engine, session_id, json_body, scope_tokens):
         identifier = session_id()
         with engine.connect() as connection:
             return order_payload(identifier, order_or_404(connection, identifier, order_id))
+
+    @routes.get('/<uuid:order_id>/invoice')
+    def invoice(order_id):
+        identifier = session_id()
+        with engine.connect() as connection:
+            order = order_or_404(connection, identifier, order_id)
+            if order['status'] != 'paid':
+                abort(409, description='Complete the demo purchase before downloading its invoice.')
+            show_prices = not profile_for(connection, identifier).gift_profile_id
+        response = Response(invoice_html(order, show_prices=show_prices), content_type='text/html; charset=utf-8')
+        response.headers.set('Content-Disposition', 'attachment', filename=f'whykart-demo-invoice-{order_id}.html')
+        response.headers['X-Content-Type-Options'] = 'nosniff'
+        return response
 
     @routes.post('/<uuid:order_id>/pay')
     def pay(order_id):

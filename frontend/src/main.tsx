@@ -206,6 +206,21 @@ function App() {
     } catch (failure) { setError((failure as Error).message); setPending(false); }
   }
 
+  async function deleteAccount(password: string) {
+    const username = profile?.username;
+    await api('/auth/delete', { password, confirm: true });
+    if (username) {
+      try {
+        localStorage.removeItem(wishlistKey);
+        const historyPrefix = `whykart-viewed:${username}:`;
+        for (const key of Object.keys(sessionStorage)) if (key.startsWith(historyPrefix)) sessionStorage.removeItem(key);
+        sessionStorage.removeItem('whykart-served-reasons');
+      } catch { /* Browser storage is optional. */ }
+    }
+    writeStored('whykart-profile-change', Date.now());
+    location.assign('/account?deleted=1');
+  }
+
   async function control(action: string, fields = {}, message = 'Shopping preferences updated.') {
     setPending(true);
     setError('');
@@ -305,7 +320,8 @@ function App() {
   </>;
   else if (path === '/feed') content = profile ? <CatalogPage key={profile.profile_key} feed departments={departments}
     hide={hide} revision={update} filters={filters} /> : signIn;
-  else if (path === '/account') content = <MyAccount pending={pending} onSignIn={() => void login()} onSignOut={() => void logout()} />;
+  else if (path === '/account') content = <MyAccount pending={pending} onSignIn={() => void login()}
+    onSignOut={() => void logout()} onDelete={deleteAccount} />;
   else if ((orderId || ['/algorithm', '/cart', '/admin', '/orders'].includes(path)) && !profile) content = signIn;
   else if (path === '/algorithm' && profile) content = <MyAlgorithm profileKey={profile.profile_key} interests={profile.interests}
     giftMode={profile.gift_mode} pending={pending} onSetWeight={(category, weight) => control('weight', { category, weight })}

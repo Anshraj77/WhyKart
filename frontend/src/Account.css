@@ -80,6 +80,7 @@
 }
 .order-history-meta { display: flex; flex-wrap: wrap; gap: .25rem .65rem; margin-top: .2rem; font-size: .87rem; color: var(--muted); }
 .order-history-price { white-space: nowrap; }
+.order-history-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem .75rem; }
 .order-history-pages, .receipt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.1rem; margin-block: .7rem 0; }
 .orders-page > a { display: inline-block; margin-top: .8rem; }
 
@@ -87,7 +88,7 @@
   .account-grid { grid-template-columns: minmax(0, 1fr); }
   .account-grid .order-history { grid-column: auto; grid-row: auto; }
   .account-order-list li { grid-template-columns: minmax(0, 1fr) auto; }
-  .account-order-list a { grid-column: 1 / -1; }
+  .order-history-actions { grid-column: 1 / -1; justify-content: flex-start; }
 }
 .auth-panel { max-width: 32rem; margin: 1.5rem auto; }
 .auth-panel h1 { margin: 0; }
@@ -99,3 +100,11 @@
 .auth-demo { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
 .auth-demo p { margin-bottom: 0; }
 .account-actions { display: flex; flex-wrap: wrap; gap: .55rem; }
+.account-storage { display: grid; gap: .65rem; margin-block: .85rem 1.05rem; }
+.account-storage dt { font-weight: 700; }
+.account-storage dd { margin: 0; color: var(--muted); }
+.account-delete { color: #9d2646; border-color: #9d2646; }
+.account-delete-confirm { color: white; background: #9d2646; border-color: #9d2646; }
+.account-delete-confirm:hover:not(:disabled) { background: #791935; }
+.delete-account-dialog form, .delete-account-dialog label { display: grid; gap: .65rem; }
+.delete-account-dialog input { width: 100%; padding: .65rem; border: 1px solid var(--border); border-radius: .45rem; font: inherit; }

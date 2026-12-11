@@ -33,7 +33,11 @@ services:
       - |
         umask 077
         printf '"whykart" "%s"\n' "$$PGPASSWORD" > /tmp/whykart-users.txt
-        sed 's@/etc/whykart/pgbouncer-auth/userlist.txt@/tmp/whykart-users.txt@' /etc/whykart/pgbouncer.ini > /tmp/whykart-pgbouncer.ini
+        # Compose supervises the foreground process. All clients use TCP.
+        sed -e 's@/etc/whykart/pgbouncer-auth/userlist.txt@/tmp/whykart-users.txt@' \
+            -e '/^pidfile[[:space:]]*=/d' \
+            -e 's/^unix_socket_dir[[:space:]]*=.*/unix_socket_dir =/' \
+            /etc/whykart/pgbouncer.ini > /tmp/whykart-pgbouncer.ini
         exec pgbouncer /tmp/whykart-pgbouncer.ini
     user: '70:70'
     environment:

@@ -48,7 +48,8 @@ export function Checkout({ order, error, busy, onPay }: {
         {showPrices && <p className="checkout-total">{paid ? 'Demo amount confirmed' : 'Demo total'} <strong>{demoPrice(order.amount_minor)}</strong></p>}
         {paid ? <><p className="order-reference">Order reference <code>{order.order_id}</code></p>
           <div className="receipt-actions"><a className="button" href="/search">Continue shopping</a>
-            <a href="/account#order-history">View order history</a></div></>
+            <a href="/account#order-history">View order history</a>
+            <a href={`/api/checkout/${order.order_id}/invoice`} download>Download invoice</a></div></>
           : order.status === 'pending' ? <button className="amber" disabled={busy} onClick={onPay}>
             {showPrices ? `Pay ${demoPrice(order.amount_minor)} in demo` : 'Confirm demo gift'}</button>
             : <p role="alert">This checkout was replaced. Open the cart to start again.</p>}

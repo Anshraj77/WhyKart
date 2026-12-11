@@ -4,13 +4,17 @@ from datetime import timedelta
 from functools import lru_cache
 from hashlib import sha256
 from hmac import digest
+from itertools import batched
+import logging
 import re
 from secrets import token_urlsafe
 from uuid import uuid4
 
 from flask import Blueprint, abort, current_app, g, request, session
+from redis.exceptions import RedisError
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from .feed_service import session_key
 from .runtime import now, profile_for, query
 
 
@@ -49,13 +53,18 @@ def account_identity(engine):
 
 
 def credentials(body, *, registering=False):
-    username, password = body.get('username'), body.get('password')
+    username = body.get('username')
     if not isinstance(username, str) or not USERNAME.fullmatch(username.strip().lower()):
         raise ValueError('Enter a username with 3 to 24 letters, numbers, dots, underscores, or hyphens.')
+    return username.strip().lower(), password_from(body, registering=registering)
+
+
+def password_from(body, *, registering=False):
+    password = body.get('password')
     minimum = 15 if registering else 1
     if not isinstance(password, str) or not minimum <= len(password) <= 128:
         raise ValueError('Use a password with 15 to 128 characters.' if registering else 'Enter your password.')
-    return username.strip().lower(), password
+    return password
 
 
 @lru_cache(maxsize=1)
@@ -129,6 +138,9 @@ def account_routes(engine, redis, json_body, profile_payload, *, vercel_hosted):
         if not (valid and account):
             abort(401, description='The username or password is incorrect.')
         with engine.begin() as connection:
+            if not query(connection, 'SELECT 1 FROM demo_shoppers WHERE id=:id FOR KEY SHARE',
+                         id=account.shopper_id).scalar():
+                abort(401, description='The username or password is incorrect.')
             token, payload = start_session(connection, account.shopper_id, username)
         set_cookie(token)
         return payload
@@ -140,5 +152,47 @@ def account_routes(engine, redis, json_body, profile_payload, *, vercel_hosted):
             revoke(connection)
         session.clear()
         return {'signed_out': True}
+
+    @routes.post('/delete')
+    def delete_account():
+        identity = account_identity(engine)
+        if not identity:
+            abort(401, description='Sign in to your registered account to delete it.')
+        body = json_body()
+        if body.get('confirm') is not True:
+            raise ValueError('Confirm that you want to delete your account and orders.')
+        password = password_from(body)
+        if not limit_attempts(identity.username, 'delete'):
+            return throttled()
+        shopper_id = identity.shopper_id
+        with engine.connect() as connection:
+            hashed = query(connection, 'SELECT password_hash FROM shopper_accounts WHERE shopper_id=:id',
+                           id=shopper_id).scalar_one_or_none()
+        if not hashed or not check_password_hash(hashed, password):
+            abort(401, description='The current password is incorrect.')
+        with engine.begin() as connection:
+            # Block new rows that reference the shopper while deleting its data.
+            locked = query(connection, '''SELECT id FROM demo_shoppers WHERE id=:id AND EXISTS (
+                SELECT 1 FROM shopper_sessions WHERE token_hash=:token AND shopper_id=:id AND expires_at > now()
+            ) FOR UPDATE''', id=shopper_id, token=token_hash(session['account_token'])).scalar_one_or_none()
+            if locked is None:
+                abort(401, description='Sign in again to delete your account.')
+            cache_keys = query(connection, 'DELETE FROM feed_snapshots WHERE session_id=:id RETURNING cache_key',
+                               id=shopper_id).scalars().all()
+            scopes = query(connection, 'DELETE FROM scope_versions WHERE session_id=:id RETURNING scope',
+                           id=shopper_id).scalars().all()
+            for table in ('demo_orders', 'demo_cart', 'interaction_events'):
+                query(connection, f'DELETE FROM {table} WHERE session_id=:id', id=shopper_id)
+            # PostgreSQL cascades removal to all login sessions for this account.
+            query(connection, 'DELETE FROM shopper_accounts WHERE shopper_id=:id', id=shopper_id)
+            query(connection, 'DELETE FROM demo_shoppers WHERE id=:id', id=shopper_id)
+        session.clear()
+        keys = [f'whykart:rate:{shopper_id}', *cache_keys, *(session_key(shopper_id, scope) for scope in scopes)]
+        try:
+            for batch in batched(keys, 100):
+                redis.delete(*batch)
+        except RedisError:
+            logging.warning('Deleted account cache cleanup delayed until expiry.')
+        return {'deleted': True}
 
     return routes
