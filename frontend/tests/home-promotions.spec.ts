@@ -21,6 +21,7 @@ test('homepage promotions lead to phone, laptop, and deal destinations', async (
   await deals.click();
   await expect(deals).toHaveAttribute('aria-pressed', 'true');
   await expect(carousel.getByRole('link', { name: 'Shop budget deals', exact: true })).toHaveAttribute('href', '/offers');
+  await expect(carousel.getByRole('img', { name: 'Phone, watch, and earbuds on a desk' })).not.toHaveJSProperty('naturalWidth', 0);
 
   const shortcuts = page.getByRole('group', { name: 'Browse promotions' });
   const mobileShortcut = shortcuts.getByRole('button', { name: 'Mobile phones', exact: true });
@@ -34,7 +35,7 @@ test('homepage promotions lead to phone, laptop, and deal destinations', async (
   const laptop = carousel.getByRole('button', { name: 'Laptops for work & play', exact: true });
   await laptop.click();
   await expect(laptop).toHaveAttribute('aria-pressed', 'true');
-  await expect(carousel.locator('img').first()).not.toHaveJSProperty('naturalWidth', 0);
+  await expect(carousel.getByRole('img', { name: 'Sky Blue MacBook Air M5 on a display table' })).not.toHaveJSProperty('naturalWidth', 0);
   const shopLaptops = carousel.getByRole('link', { name: 'Shop laptop picks' });
   await expect(shopLaptops).toHaveAttribute('href', '/search?collection=laptops');
   await shopLaptops.click();

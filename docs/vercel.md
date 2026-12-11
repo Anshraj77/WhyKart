@@ -9,7 +9,7 @@ The browser sends same-origin `/api` requests. Vercel sends those requests to Fl
 - Set `DATABASE_URL` to the hosted demo's `postgresql+psycopg://` connection URL and `REDIS_URL` to the Redis connection URL. Use TLS for remote connections. Redis must support the app's Redis Streams and Lua commands. Configure the variables separately for Preview and Production and use separate demo stores.
 - Neon supplies a pooled `DATABASE_URL` for requests and a direct `DATABASE_URL_UNPOOLED` for Alembic, imports and the consumer. WhyKart accepts the standard Neon URL scheme with its existing Psycopg driver. For Upstash, use the TLS TCP Redis connection string. Store both providers' credentials in Vercel as secrets.
 - Set `SECRET_KEY` to a generated secret of at least 32 characters. It signs the session cookie and must stay consistent across instances in the same environment.
-- From the repository root, run the migration and fictional seed commands with `DIRECT_DATABASE_URL` set to the demo database's migration connection and `APP_ENV=hosted`. Use a separate database for any local catalog import. The Vercel frontend build uses the hosted storefront and removes the local catalog photo assets from the output.
+- From the repository root, run the migration and fictional seed commands with `DIRECT_DATABASE_URL` set to the demo database's migration connection and `APP_ENV=hosted`. Use a separate database for any local catalog import. The fictional storefront omits curated product and promotion photos. The full storefront includes those assets.
 
 ```sh
 python -m alembic upgrade head

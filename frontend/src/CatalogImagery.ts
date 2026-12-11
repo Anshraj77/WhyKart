@@ -9,6 +9,7 @@ import iphone17 from './catalog-art/photos/iphone-17.jpg';
 import iphone17e from './catalog-art/photos/iphone-17e.jpg';
 import macBookAir from './catalog-art/photos/macbook-air-m5.jpg';
 import macMini from './catalog-art/photos/mac-mini-m4.jpg';
+import { fictionalCatalog } from './shop';
 
 export type Artwork = [sheet: string, cell: number, columns?: number];
 
@@ -108,7 +109,7 @@ const commons = 'https://commons.wikimedia.org/wiki/File:';
 
 type Photo = { src: string; author: string; source: string; license: string; licenseUrl: string };
 
-export const productPhotos: Partial<Record<string, Photo>> = import.meta.env.VITE_WHYKART_HOSTED === '1' ? {} : {
+export const productPhotos: Partial<Record<string, Photo>> = fictionalCatalog ? {} : {
   'apple-iphone-17-256gb': {
     src: iphone17, author: 'Ahmad Ali Karim', source: commons + 'Lavender_iPhone_17_(cropped).jpg',
     license: 'CC0 1.0', licenseUrl: licenseBase + 'publicdomain/zero/1.0/',

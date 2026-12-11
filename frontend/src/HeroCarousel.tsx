@@ -3,11 +3,12 @@ import type { MarketPreview } from './api';
 import { productPhotos } from './CatalogImagery';
 import { Icon } from './MarketplaceUI';
 import { CategoryArtwork, demoPrice, ProductImage, productTitle } from './ProductMedia';
+import { fictionalCatalog } from './shop';
 import festivalPhoto from './catalog-art/festival-gifts.jpg';
 import everydayTech from './catalog-art/promos/everyday-tech.jpg';
 
-const phonePhoto = productPhotos['apple-iphone-17-256gb']!;
-const laptopPhoto = productPhotos['apple-macbook-air-m5-13-512gb']!;
+const phonePhoto = productPhotos['apple-iphone-17-256gb'];
+const laptopPhoto = productPhotos['apple-macbook-air-m5-13-512gb'];
 const shortcuts = [
   { label: 'Mobile phones', art: 'electronics.smartphone', index: 3 },
   { label: 'Laptops', art: 'computers.notebook', index: 4 },
@@ -44,18 +45,22 @@ export function HeroCarousel({ market, startingAmount, signedIn }: {
     { title: 'Mobile spotlight', kicker: 'Smartphones',
       description: 'Compare the vivo X500 series, iPhone 17, and more.',
       action: 'Shop mobile phones', href: '/search?collection=mobiles', theme: 'phones',
-      media: <img className="hero-model-photo" src={phonePhoto.src} alt="Lavender iPhone 17" />,
-      credit: <a href={phonePhoto.source}>Photo by {phonePhoto.author} · {phonePhoto.license}</a> },
+      media: phonePhoto ? <img className="hero-model-photo" src={phonePhoto.src} alt="Lavender iPhone 17" />
+        : <CategoryArtwork code="electronics.smartphone" />,
+      credit: phonePhoto ? <a href={phonePhoto.source}>Photo by {phonePhoto.author} · {phonePhoto.license}</a> : 'Category illustration' },
     { title: 'Laptops for work & play', kicker: 'The laptop edit',
       description: 'Browse the MacBook Air, MSI gaming laptops, and HP notebooks.',
       action: 'Shop laptop picks', href: '/search?collection=laptops', theme: 'laptops',
-      media: <img className="hero-model-photo" src={laptopPhoto.src} alt="Sky Blue MacBook Air M5 on a display table" />,
-      credit: <><a href={laptopPhoto.source}>Photo by {laptopPhoto.author}</a> · <a href={laptopPhoto.licenseUrl}>{laptopPhoto.license}</a></> },
+      media: laptopPhoto ? <img className="hero-model-photo" src={laptopPhoto.src} alt="Sky Blue MacBook Air M5 on a display table" />
+        : <CategoryArtwork code="computers.notebook" />,
+      credit: laptopPhoto ? <><a href={laptopPhoto.source}>Photo by {laptopPhoto.author}</a> · <a href={laptopPhoto.licenseUrl}>{laptopPhoto.license}</a></>
+        : 'Category illustration' },
     { title: 'Deals up to ₹999', kicker: 'Shop by budget',
       description: `Discover accessories, home finds, and other demo picks from ${minimum}.`,
       action: 'Shop budget deals', href: '/offers', theme: 'budget',
-      media: import.meta.env.VITE_WHYKART_HOSTED === '1' ? null : <img src={everydayTech} alt="Phone, watch, and earbuds on a desk" />,
-      credit: <a href="https://www.pexels.com/photo/assortment-of-devices-lying-on-table-5349808/">Lifestyle photo by Josh Sorenson · Pexels</a> },
+      media: fictionalCatalog ? <CategoryArtwork code="festival" /> : <img src={everydayTech} alt="Phone, watch, and earbuds on a desk" />,
+      credit: fictionalCatalog ? 'Category illustration'
+        : <a href="https://www.pexels.com/photo/assortment-of-devices-lying-on-table-5349808/">Lifestyle photo by Josh Sorenson · Pexels</a> },
   ];
   const slide = slides[index];
   const slideCount = slides.length;
