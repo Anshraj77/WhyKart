@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { api, ApiError, flushEvents, track, trackPurchase, type CartSummary, type DemoOrder, type MarketPreview, type OfferPreview, type Product, type Profile } from './api';
 import { Cart, Checkout } from './CartCheckout';
 import { MyAccount } from './MyAccount';
+import { SignIn, type AccountAction } from './SignIn';
 import { Orders } from './OrderHistory';
 import { Header, Footer, HelpPage } from './Header';
 import { Cards, ShopContext } from './MarketplaceUI';
@@ -109,6 +110,7 @@ const noDepartments: string[] = [];
 function App() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [profileUnavailable, setProfileUnavailable] = useState(false);
   const [pending, setPending] = useState(false);
   const [cartBusy, setCartBusy] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<DemoOrder>();
@@ -117,31 +119,57 @@ function App() {
   const [error, setError] = useState('');
   const [delivery, setDelivery] = useState(() => readStored('whykart-delivery', defaultLocation, true));
   const [locationOpen, setLocationOpen] = useState(false);
-  const [wishlist, setWishlist] = useState<Product[]>(() => readStored('whykart-wishlist', []));
+  const [savedWishlist, setSavedWishlist] = useState<{ key: string; items: Product[] }>();
+  const wishlistKey = profile?.username ? `whykart-wishlist:${profile.username}` : 'whykart-wishlist';
+  const wishlist = savedWishlist?.key === wishlistKey ? savedWishlist.items : readStored<Product[]>(wishlistKey, []);
+  const showPrices = !loading && !profileUnavailable && !profile?.gift_mode;
   const path = location.pathname;
   const onOffers = path === '/offers';
   const showDepartmentNav = ['/', '/shop', '/search', '/offers', '/feed'].includes(path);
   const showStorefront = path === '/shop' || path === '/';
   const orderId = /^\/checkout\/([\da-f-]+)(?:\/confirmation)?$/i.exec(path)?.[1];
   const cart = useResource<CartSummary>(profile ? '/cart' : null, update);
-  const checkout = useResource<DemoOrder>(profile && orderId ? `/checkout/${orderId}` : null);
+  const checkout = useResource<DemoOrder>(profile && orderId ? `/checkout/${orderId}` : null, update);
   const order = confirmedOrder || checkout.data;
   const departmentList = useResource<{ departments: string[] }>('/catalog/departments');
-  const offerPreview = useResource<OfferPreview>(!loading && showStorefront ? '/catalog/offers' : null);
+  const offerPreview = useResource<OfferPreview>(showPrices && showStorefront ? '/catalog/offers' : null);
   const market = useResource<MarketPreview>(!fictionalCatalog && !loading && (showStorefront || onOffers || path === '/search' || path.startsWith('/products/')) ? '/catalog/market' : null);
   const departments = departmentList.data?.departments || noDepartments;
   const params = new URLSearchParams(location.search);
   const filters: CatalogFilters = {
     search: params.get('q')?.trim() || '', department: params.get('department') || '',
     collection: params.get('collection') || '',
-    budget: onOffers ? params.get('budget') || 'festival' : '',
-    sort: params.get('sort') || '', cursor: params.get('cursor') || '',
+    budget: onOffers && showPrices ? params.get('budget') || 'festival' : '',
+    sort: showPrices || params.get('sort') === 'newest' ? params.get('sort') || '' : '',
+    cursor: showPrices || (!onOffers && !params.get('sort')?.startsWith('price-')) ? params.get('cursor') || '' : '',
   };
 
   useEffect(() => {
-    api<Profile>('/profile').then((data) => { setProfile(data); void flushEvents(); })
-      .catch((failure: Error) => { if (!(failure instanceof ApiError && failure.status === 401)) setError(failure.message); })
-      .finally(() => setLoading(false));
+    async function loadProfile() {
+      try {
+        setProfile(await api<Profile>('/profile'));
+        setProfileUnavailable(false);
+        void flushEvents();
+      } catch (failure) {
+        if (failure instanceof ApiError && failure.status === 401) {
+          setProfile(null);
+          setProfileUnavailable(false);
+        } else {
+          setProfileUnavailable(true);
+          setError((failure as Error).message);
+        }
+      } finally { setLoading(false); }
+    }
+    function sync(event: StorageEvent) {
+      if (event.key !== 'whykart-profile-change') return;
+      setLoading(true);
+      setConfirmedOrder(undefined);
+      setUpdate((value) => value + 1);
+      void loadProfile();
+    }
+    window.addEventListener('storage', sync);
+    void loadProfile();
+    return () => window.removeEventListener('storage', sync);
   }, []);
 
   useEffect(() => {
@@ -152,17 +180,30 @@ function App() {
     }
   }, [order]);
 
-  async function login() {
+  async function login(action: AccountAction | 'demo' = 'demo', fields = {}) {
     setPending(true);
     setError('');
     try {
-      setProfile(await api<Profile>('/auth/demo', {}));
+      setProfile(await api<Profile>(`/auth/${action}`, fields));
+      setProfileUnavailable(false);
+      writeStored('whykart-profile-change', Date.now());
       if (path === '/login') {
-        const destination = new URL(params.get('continue') || '/feed', location.origin);
+        let destination = new URL('/feed', location.origin);
+        try { destination = new URL(params.get('continue') || '/feed', location.origin); } catch { /* Use the feed. */ }
         location.assign(destination.origin === location.origin && destination.pathname !== '/login' ? destination.href : '/feed');
       }
     } catch (failure) { setError(String((failure as Error).message)); }
     finally { setPending(false); }
+  }
+
+  async function logout() {
+    setPending(true);
+    setError('');
+    try {
+      await api('/auth/logout', {});
+      writeStored('whykart-profile-change', Date.now());
+      location.assign('/account');
+    } catch (failure) { setError((failure as Error).message); setPending(false); }
   }
 
   async function control(action: string, fields = {}, message = 'Shopping preferences updated.') {
@@ -170,6 +211,8 @@ function App() {
     setError('');
     try {
       setProfile(await api<Profile>('/profile', { action, profile_key: profile?.profile_key, ...fields }));
+      setProfileUnavailable(false);
+      if (action === 'gift') writeStored('whykart-profile-change', Date.now());
       setStatus(message);
       setUpdate((value) => value + 1);
     } catch (failure) {
@@ -213,12 +256,10 @@ function App() {
 
   function toggleWishlist(item: Product) {
     const { reasons: _reasons, ranking: _ranking, ...publicItem } = item;
-    setWishlist((current) => {
-      const next = current.some((entry) => entry.product_id === item.product_id)
-        ? current.filter((entry) => entry.product_id !== item.product_id) : [publicItem, ...current].slice(0, 30);
-      writeStored('whykart-wishlist', next);
-      return next;
-    });
+    const next = wishlist.some((entry) => entry.product_id === item.product_id)
+      ? wishlist.filter((entry) => entry.product_id !== item.product_id) : [publicItem, ...wishlist].slice(0, 30);
+    writeStored(wishlistKey, next);
+    setSavedWishlist({ key: wishlistKey, items: next });
   }
 
   async function buy(item: Product) {
@@ -244,12 +285,11 @@ function App() {
     finally { setCartBusy(false); }
   }
 
-  const signIn = <section className="state"><h1>Start a demo session</h1>
-    <p>Get product recommendations and try a demo checkout without entering personal information.</p>
-    <button disabled={pending} onClick={() => void login()}>Start demo</button></section>;
+  const signIn = <SignIn pending={pending} onDemo={() => void login()}
+    onAccount={(action, username, password) => void login(action, { username, password })} />;
   let content: ReactNode;
   if (loading) content = <p className="state" role="status">Loading WhyKart…</p>;
-  else if (path === '/login') content = profile ? <p className="state">Your demo session is active. <a href="/feed">See your picks</a></p> : signIn;
+  else if (path === '/login') content = profile?.username ? <p className="state">You are signed in as {profile.username}. <a href="/account">My Account</a></p> : signIn;
   else if (path.startsWith('/products/')) {
     const id = path.split('/')[2];
     content = <ProductDetail key={id} id={id} hide={hide} />;
@@ -265,7 +305,7 @@ function App() {
   </>;
   else if (path === '/feed') content = profile ? <CatalogPage key={profile.profile_key} feed departments={departments}
     hide={hide} revision={update} filters={filters} /> : signIn;
-  else if (path === '/account') content = <MyAccount pending={pending} onSignIn={() => void login()} />;
+  else if (path === '/account') content = <MyAccount pending={pending} onSignIn={() => void login()} onSignOut={() => void logout()} />;
   else if ((orderId || ['/algorithm', '/cart', '/admin', '/orders'].includes(path)) && !profile) content = signIn;
   else if (path === '/algorithm' && profile) content = <MyAlgorithm profileKey={profile.profile_key} interests={profile.interests}
     giftMode={profile.gift_mode} pending={pending} onSetWeight={(category, weight) => control('weight', { category, weight })}
@@ -282,7 +322,7 @@ function App() {
   else if (path === '/admin') content = <Metrics />;
   else content = <div className="state"><h1>Page unavailable</h1><a href="/">Back to shopping</a></div>;
 
-  return <ShopContext.Provider value={{ profile, location: delivery, market: market.data, wishlist, busy: cartBusy,
+  return <ShopContext.Provider value={{ profile, showPrices, location: delivery, market: market.data, wishlist, busy: cartBusy,
     cartIds: cart.data?.items.map((item) => item.product_id) || [], save: toggleWishlist,
     add: (item) => void cartChange('add', item), buy: (item) => void buy(item), pickLocation: () => setLocationOpen(true) }}>
     <a id="top" className="skip" href="#main">Skip to content</a>
@@ -294,7 +334,7 @@ function App() {
       <DepartmentNav filters={filters} departments={departments} page={path} />
     </div></div>}
     <main id="main" className={`container ${showStorefront ? 'market-home' : ''}`}>
-      {profile?.gift_mode && !orderId && <p className="gift-notice"><strong>Gift mode on</strong> · Browsing uses a temporary profile.</p>}
+      {profile?.gift_mode && <p className="gift-notice"><strong>Gift mode on</strong> · Prices are hidden and browsing uses a temporary profile.</p>}
       {error && <p className="message error" role="alert">{error}</p>}
       {status && <p className="message" role="status">{status}</p>}
       {content}

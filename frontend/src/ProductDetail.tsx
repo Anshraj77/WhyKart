@@ -7,10 +7,10 @@ import { MarketDate } from './Storefront';
 import { historyKey, productOffers, readStored, writeStored } from './shop';
 
 function BuyBox({ item }: { item: Product }) {
-  const { profile, cartIds, location, pickLocation, busy, add, buy } = useShopping();
+  const { profile, showPrices, cartIds, location, pickLocation, busy, add, buy } = useShopping();
   const inCart = cartIds.includes(item.product_id);
   return <aside className="buy-box" aria-label="Purchase options">
-    <strong className="buy-price">{demoPrice(item.demo_amount_minor)}</strong>
+    {showPrices && <strong className="buy-price">{demoPrice(item.demo_amount_minor)}</strong>}
     <button type="button" className="delivery-location" onClick={pickLocation}><Icon name="pin" />
       Deliver to {location.city} {location.pincode}</button>
     <p className="source">Delivery estimate unavailable</p>
@@ -41,13 +41,14 @@ function ProductGallery({ item }: { item: Product }) {
 }
 
 export function ProductDetail({ id, hide }: { id: string; hide: (item: Product) => void }) {
-  const { profile, market } = useShopping();
+  const { profile, market, showPrices } = useShopping();
   const [result, setResult] = useState<{ data?: Product; error?: string }>();
   const [related, setRelated] = useState<Product[]>([]);
   const scope = useRef(profile?.scope_token).current;
   const item = result?.data;
   const category = item?.category_code;
   const code = profile?.profile_key;
+  const username = profile?.username;
   useEffect(() => {
     const controller = new AbortController();
     api<Product>(`/products/${encodeURIComponent(id)}`, undefined, controller.signal)
@@ -58,7 +59,7 @@ export function ProductDetail({ id, hide }: { id: string; hide: (item: Product) 
   }, [id]);
   useEffect(() => {
     if (!item) return;
-    const key = historyKey(code);
+    const key = historyKey(code, username);
     const viewed = readStored<Product[]>(key, [], true);
     const { reasons: _reasons, ranking: _ranking, ...publicItem } = item;
     writeStored(key, [publicItem, ...viewed.filter((entry) => entry.product_id !== item.product_id)].slice(0, 8), true);
@@ -71,7 +72,7 @@ export function ProductDetail({ id, hide }: { id: string; hide: (item: Product) 
     }
     window.addEventListener('pagehide', recordDwell);
     return () => window.removeEventListener('pagehide', recordDwell);
-  }, [item, scope, code]);
+  }, [item, scope, code, username]);
   useEffect(() => {
     if (!category) return;
     const controller = new AbortController();
@@ -91,8 +92,9 @@ export function ProductDetail({ id, hide }: { id: string; hide: (item: Product) 
     : <p className="state" role="status">Loading product…</p>;
   const launch = item.launch_details;
   const offers = productOffers(item, market);
-  const stored = readStored<{ id: string; profileKey: string; reasons: string[] } | null>('whykart-served-reasons', null, true);
-  const reasons = code && stored?.profileKey === code && stored.id === item.product_id ? stored.reasons : [];
+  const stored = readStored<{ id: string; profileKey: string; username?: string | null; reasons: string[] } | null>('whykart-served-reasons', null, true);
+  const reasons = code && stored?.profileKey === code && (stored.username || null) === (username || null)
+    && stored.id === item.product_id ? stored.reasons : [];
   return <>{back}<article className="detail marketplace-detail">
     <ProductGallery item={item} />
     <div className="detail-info">
@@ -103,9 +105,11 @@ export function ProductDetail({ id, hide }: { id: string; hide: (item: Product) 
         {item.brand && ` · Catalog brand: ${catalogBrand(item)}`}</p>}
       <a href="#product-reviews" className="review-link"><Icon name="star" />No customer reviews yet</a>
       <PriceBlock item={item} />
-      {!launch && <p className="source">{item.source === 'whykart_fictional_demo' ? 'Fictional product · simulated price'
-        : <>Historical price {item.historical_price} · currency unverified · <a href="https://rees46.com/en/datasets">REES46</a></>}</p>}
-      {offers.length > 0 && <section className="detail-offers"><h2>Retailer offers</h2>
+      {!launch && <p className="source">{item.source === 'whykart_fictional_demo'
+        ? `Fictional product${showPrices ? ' · simulated price' : ''}`
+        : <>{showPrices ? `Historical price ${item.historical_price} · currency unverified · ` : 'Catalog source · '}
+            <a href="https://rees46.com/en/datasets">REES46</a></>}</p>}
+      {showPrices && offers.length > 0 && <section className="detail-offers"><h2>Retailer offers</h2>
         <ul>{offers.map((offer) => <li key={offer.id}><a href={offer.source_url}>{offer.title}</a><p>{offer.description}</p></li>)}</ul>
       </section>}
       <section className="detail-highlights"><h2>Highlights</h2><ul>
@@ -118,7 +122,7 @@ export function ProductDetail({ id, hide }: { id: string; hide: (item: Product) 
     <BuyBox item={item} />
     <div className="detail-notes">
       <section><h2>Product description</h2><p>{launch?.description || 'A verified product description is unavailable.'}</p>
-        {launch && <><h2>{launch.history || launch.released_on ? 'Product history' : 'Price source'}</h2>
+        {launch && <><h2>{launch.history || launch.released_on ? 'Product history' : showPrices ? 'Price source' : 'Product source'}</h2>
           {launch.history && <p>{launch.history}</p>}
           <a href={launch.source_url}>{launch.price_kind ? 'View source listing' : 'Manufacturer launch announcement'}</a></>}
       </section>
@@ -128,9 +132,9 @@ export function ProductDetail({ id, hide }: { id: string; hide: (item: Product) 
         <tr><th scope="row">Category</th><td>{category?.replaceAll('.', ' / ') || 'Unlabelled'}</td></tr>
         {launch?.announced_on && <tr><th scope="row">Announced</th><td><MarketDate value={launch.announced_on} /></td></tr>}
         {launch?.released_on && <tr><th scope="row">Released in India</th><td><MarketDate value={launch.released_on} /></td></tr>}
-        {launch?.price_kind && <tr><th scope="row">{launch.price_kind === 'archive' ? 'Campaign opened' : 'Price checked'}</th>
+        {showPrices && launch?.price_kind && <tr><th scope="row">{launch.price_kind === 'archive' ? 'Campaign opened' : 'Price checked'}</th>
           <td><MarketDate value={item.price_observed_at} /></td></tr>}
-        {launch?.retailer_marked && <tr><th scope="row">Marked price source</th><td>
+        {showPrices && launch?.retailer_marked && <tr><th scope="row">Marked price source</th><td>
           <a href={launch.retailer_marked.source_url}>Retailer snapshot</a> · <MarketDate value={launch.retailer_marked.checked_on} />
         </td></tr>}
       </tbody></table></section>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MarketPreview } from './api';
 import { productPhotos } from './CatalogImagery';
-import { Icon } from './MarketplaceUI';
+import { Icon, useShopping } from './MarketplaceUI';
 import { CategoryArtwork, demoPrice, ProductImage, productTitle } from './ProductMedia';
 import { fictionalCatalog } from './shop';
 import festivalPhoto from './catalog-art/festival-gifts.jpg';
@@ -18,6 +18,7 @@ const shortcuts = [
 export function HeroCarousel({ market, startingAmount, signedIn }: {
   market?: MarketPreview; startingAmount?: number | null; signedIn: boolean;
 }) {
+  const { showPrices } = useShopping();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [hovered, setHovered] = useState(false);
@@ -30,7 +31,7 @@ export function HeroCarousel({ market, startingAmount, signedIn }: {
   const minimum = startingAmount == null ? '₹100' : demoPrice(startingAmount);
   const slides = [
     { title: 'Great Festival Offers', kicker: 'The WhyKart festival edit',
-      description: `Demo picks from ${minimum} to ₹999.`,
+      description: showPrices ? `Demo picks from ${minimum} to ₹999.` : 'Find something for your recipient.',
       action: 'Shop festival offers', href: '/offers', theme: 'festival',
       media: <img src={festivalPhoto} alt="Festive gift boxes and headphones" /> },
     { title: 'The latest launches', kicker: 'New this week',
@@ -38,9 +39,9 @@ export function HeroCarousel({ market, startingAmount, signedIn }: {
       action: 'See new arrivals', href: '#new-arrivals', theme: 'launch',
       media: latest ? <ProductImage item={latest} eager /> : <CategoryArtwork code="electronics.smartphone" /> },
     { title: 'Standout savings', kicker: 'Retailer offers',
-      description: currentOffer ? `${currentOffer.title} · ${currentOffer.brand}. See the offer terms for eligibility.`
+      description: showPrices && currentOffer ? `${currentOffer.title} · ${currentOffer.brand}. See the offer terms for eligibility.`
         : 'Browse published offers from retailers in India.',
-      action: 'Browse market offers', href: '#market-offers', theme: 'market',
+      action: showPrices ? 'Browse market offers' : 'Browse products', href: showPrices ? '#market-offers' : '/search', theme: 'market',
       media: <CategoryArtwork code="gaming-laptop" /> },
     { title: 'Mobile spotlight', kicker: 'Smartphones',
       description: 'Compare the vivo X500 series, iPhone 17, and more.',
@@ -55,8 +56,9 @@ export function HeroCarousel({ market, startingAmount, signedIn }: {
         : <CategoryArtwork code="computers.notebook" />,
       credit: laptopPhoto ? <><a href={laptopPhoto.source}>Photo by {laptopPhoto.author}</a> · <a href={laptopPhoto.licenseUrl}>{laptopPhoto.license}</a></>
         : 'Category illustration' },
-    { title: 'Deals up to ₹999', kicker: 'Shop by budget',
-      description: `Discover accessories, home finds, and other demo picks from ${minimum}.`,
+    { title: showPrices ? 'Deals up to ₹999' : 'Gift ideas', kicker: showPrices ? 'Shop by budget' : 'Gift shopping',
+      description: showPrices ? `Discover accessories, home finds, and other demo picks from ${minimum}.`
+        : 'Discover accessories, home finds, and other gift ideas.',
       action: 'Shop budget deals', href: '/offers', theme: 'budget',
       media: fictionalCatalog ? <CategoryArtwork code="festival" /> : <img src={everydayTech} alt="Phone, watch, and earbuds on a desk" />,
       credit: fictionalCatalog ? 'Category illustration'
@@ -127,7 +129,7 @@ export function HeroCarousel({ market, startingAmount, signedIn }: {
     <div className="promo-shortcuts" role="group" aria-label="Browse promotions">
       {shortcuts.map(({ label, art, index: slideIndex }) => <button type="button" key={label}
         aria-controls="home-promotion" aria-pressed={index === slideIndex} onClick={() => select(slideIndex)}>
-        <CategoryArtwork code={art} />{label}
+        <CategoryArtwork code={art} />{!showPrices && art === 'festival' ? 'Gift ideas' : label}
       </button>)}
     </div>
   </>;

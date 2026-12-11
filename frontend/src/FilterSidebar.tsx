@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, type Page, type Product } from './api';
-import { Icon, Modal } from './MarketplaceUI';
+import { Icon, Modal, useShopping } from './MarketplaceUI';
 import { demoPrice } from './ProductMedia';
 import { catalogUrl, departmentLabel, type CatalogFilters } from './shop';
 
@@ -8,31 +8,32 @@ export type Facets = { brands: string[]; category: string; maxPrice: number | nu
 export const noFacets: Facets = { brands: [], category: '', maxPrice: null, discounted: false };
 
 export function useCatalogInventory(filters: CatalogFilters, enabled: boolean) {
-  const path = enabled ? catalogUrl({ ...filters, cursor: '' }, '/products') : null;
-  const [state, setState] = useState<{ path: string; items: Product[]; starts: Map<string, number>; complete: boolean; error?: string }>();
+  const catalogPath = catalogUrl({ ...filters, cursor: '' }, '/products');
+  const path = enabled ? `${catalogPath}${catalogPath.includes('?') ? '&' : '?'}limit=96` : null;
+  const [state, setState] = useState<{ path: string; items: Product[]; complete: boolean; error?: string }>();
   useEffect(() => {
     if (!path) return;
     const controller = new AbortController();
     async function load() {
       const products: Product[] = [];
-      const starts = new Map<string, number>();
+      const visited = new Set<string>();
       const search = new URL(path!, location.origin);
       let cursor: string | null = '';
       try {
         do {
-          if (starts.has(cursor)) throw new Error('The catalog changed. Refresh to recalculate results.');
+          if (visited.has(cursor)) throw new Error('The catalog changed. Refresh to recalculate results.');
           if (cursor) search.searchParams.set('cursor', cursor);
-          starts.set(cursor, products.length);
+          visited.add(cursor);
           const page: Page = await api<Page>(search.pathname + search.search, undefined, controller.signal);
           products.push(...page.items);
           cursor = page.next_cursor;
           if (controller.signal.aborted) return;
-          if (starts.size === 1 || !cursor || starts.size % 8 === 0) {
-            setState({ path: path!, items: products.slice(), starts: new Map(starts), complete: !cursor });
+          if (visited.size === 1 || !cursor || visited.size % 4 === 0) {
+            setState({ path: path!, items: products.slice(), complete: !cursor });
           }
         } while (cursor);
       } catch (error) {
-        if (!controller.signal.aborted) setState({ path: path!, items: products, starts, complete: false, error: (error as Error).message });
+        if (!controller.signal.aborted) setState({ path: path!, items: products, complete: false, error: (error as Error).message });
       }
     }
     void load();
@@ -45,6 +46,7 @@ function FilterFields({ items, filters, facets, onChange, path, departments }: {
   items: Product[]; filters: CatalogFilters; facets: Facets; onChange: (value: Facets) => void; path: string; departments: string[];
 }) {
   const [brandSearch, setBrandSearch] = useState('');
+  const { showPrices } = useShopping();
   const brandLabels = new Map<string, string>();
   for (const item of items) {
     if (!item.brand) continue;
@@ -67,7 +69,7 @@ function FilterFields({ items, filters, facets, onChange, path, departments }: {
         {categories.map((category) => <option key={category} value={category}>{category.replaceAll('.', ' / ')}</option>)}
       </select>}
     </details>
-    <details open><summary>Price range</summary>
+    {showPrices && <details open><summary>Price range</summary>
       <label>Maximum price <strong>{facets.maxPrice == null ? 'Any' : demoPrice(facets.maxPrice * 100)}</strong>
         <input type="range" min={0} max={ceiling} step={1} value={facets.maxPrice ?? ceiling}
           onChange={(event) => onChange({ ...facets, maxPrice: Number(event.target.value) === ceiling ? null : Number(event.target.value) })} />
@@ -75,7 +77,7 @@ function FilterFields({ items, filters, facets, onChange, path, departments }: {
       <label className="filter-price-input">Max ₹ <input type="number" min={0} value={facets.maxPrice ?? ''}
         placeholder={String(ceiling)} onChange={(event) => onChange({ ...facets,
           maxPrice: event.target.value === '' ? null : Math.max(0, Number(event.target.value)) })} /></label>
-    </details>
+    </details>}
     <details open><summary>Brand</summary>
       <input type="search" aria-label="Find a brand" placeholder="Find a brand" value={brandSearch} onChange={(event) => setBrandSearch(event.target.value)} />
       <div className="brand-options">
@@ -85,9 +87,9 @@ function FilterFields({ items, filters, facets, onChange, path, departments }: {
           })} />{label}</label>)}
       </div>
     </details>
-    <details open><summary>Discount</summary>
+    {showPrices && <details open><summary>Discount</summary>
       <label><input type="checkbox" checked={facets.discounted} onChange={(event) => onChange({ ...facets, discounted: event.target.checked })} />Verified retailer discount</label>
-    </details>
+    </details>}
     <details><summary>Customer rating</summary><p>No customer ratings in this catalog.</p></details>
     <details><summary>Availability</summary><p>Catalog items are available for demo checkout. Retailer stock varies.</p></details>
   </div>;
@@ -111,11 +113,12 @@ export function FilterSidebar(props: Parameters<typeof FilterFields>[0]) {
 }
 
 export function FilterChips({ facets, onChange }: Pick<Parameters<typeof FilterFields>[0], 'facets' | 'onChange'>) {
+  const { showPrices } = useShopping();
   return <div className="filter-chips" aria-label="Applied filters">
     {facets.brands.map((brand) => <button key={brand} type="button" onClick={() => onChange({ ...facets,
       brands: facets.brands.filter((item) => item !== brand) })}>{brand}<span aria-hidden="true">×</span></button>)}
     {facets.category && <button type="button" onClick={() => onChange({ ...facets, category: '' })}>{facets.category.split('.').at(-1)}<span aria-hidden="true">×</span></button>}
-    {facets.maxPrice != null && <button type="button" onClick={() => onChange({ ...facets, maxPrice: null })}>Under {demoPrice(facets.maxPrice * 100)}<span aria-hidden="true">×</span></button>}
-    {facets.discounted && <button type="button" onClick={() => onChange({ ...facets, discounted: false })}>Discounted<span aria-hidden="true">×</span></button>}
+    {showPrices && facets.maxPrice != null && <button type="button" onClick={() => onChange({ ...facets, maxPrice: null })}>Under {demoPrice(facets.maxPrice * 100)}<span aria-hidden="true">×</span></button>}
+    {showPrices && facets.discounted && <button type="button" onClick={() => onChange({ ...facets, discounted: false })}>Discounted<span aria-hidden="true">×</span></button>}
   </div>;
 }

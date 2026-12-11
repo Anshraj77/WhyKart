@@ -13,6 +13,7 @@ from redis.exceptions import ConnectionError as RedisConnectionError, RedisError
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.exceptions import HTTPException
 
+from .accounts import account_identity, account_routes
 from .catalog import catalog_routes
 from .checkout import cart_summary, checkout_routes
 from .event_stream import ENQUEUE, GROUP, MAX_EVENTS_PER_BATCH, STREAM, product_id, validated_event
@@ -67,10 +68,10 @@ def create_app(engine=None, redis=None):
     @app.before_request
     def start_timer():
         g.started = perf_counter()
-        if hosted and request.method == 'POST':
+        if request.method == 'POST':
             origin = request.headers.get('Origin')
             if request.headers.get('Sec-Fetch-Site') == 'cross-site' or (
-                origin is not None and origin != f'https://{request.host}'
+                hosted and origin is not None and origin != f'https://{request.host}'
             ):
                 abort(403, description='Submit changes from the WhyKart site.')
 
@@ -96,9 +97,10 @@ def create_app(engine=None, redis=None):
         return {'error': 'A required service is temporarily unavailable.'}, 503
 
     def session_id():
-        identifier = session.get('demo')
+        account = account_identity(engine)
+        identifier = account.shopper_id if account else session.get('demo')
         if not identifier:
-            abort(401, description='Start a demo session to continue.')
+            abort(401, description='Sign in or start a demo session to continue.')
         return identifier
 
     def json_body():
@@ -109,7 +111,7 @@ def create_app(engine=None, redis=None):
 
     app.register_blueprint(checkout_routes(engine, session_id, json_body, scope_tokens))
 
-    def profile_payload(connection, identifier, profile):
+    def profile_payload(connection, identifier, profile, *, username=None):
         weights, latest = interest_details(recent_events(connection, identifier, profile, now()), profile)
         interests = []
         for key in sorted(set(weights) | profile.overrides.keys() | profile.learning_after.keys()):
@@ -123,13 +125,17 @@ def create_app(engine=None, redis=None):
             if state == 'active':
                 entry['weight'] = profile.overrides.get(key, min(weights[key], MAX_INTEREST_WEIGHT))
             interests.append(entry)
-        return {'gift_mode': bool(profile.gift_profile_id), 'profile_key': profile.gift_profile_id or 'main',
+        return {'username': username, 'gift_mode': bool(profile.gift_profile_id), 'profile_key': profile.gift_profile_id or 'main',
                 'scope_token': scope_tokens.dumps([identifier, profile.gift_profile_id or '']),
                 'revision': profile.revision, 'interests': interests}
+
+    app.register_blueprint(account_routes(engine, redis, json_body, profile_payload, vercel_hosted=vercel_hosted))
 
     @app.post('/api/auth/demo')
     def demo_login():
         json_body()
+        if account_identity(engine):
+            return profile_get()
         identifier = session.get('demo') or uuid4().hex
         with engine.begin() as connection:
             query(connection, 'INSERT INTO demo_shoppers(id) VALUES(:id) ON CONFLICT DO NOTHING', id=identifier)
@@ -140,8 +146,10 @@ def create_app(engine=None, redis=None):
     @app.get('/api/profile')
     def profile_get():
         identifier = session_id()
+        account = account_identity(engine)
         with engine.connect() as connection:
-            return profile_payload(connection, identifier, profile_for(connection, identifier))
+            return profile_payload(connection, identifier, profile_for(connection, identifier),
+                                   username=account.username if account else None)
 
     @app.post('/api/profile')
     def profile_change():
@@ -182,7 +190,8 @@ def create_app(engine=None, redis=None):
                 else:
                     raise ValueError('Unknown profile action.')
                 save_profile(connection, identifier, profile)
-            return profile_payload(connection, identifier, profile)
+            account = account_identity(engine)
+            return profile_payload(connection, identifier, profile, username=account.username if account else None)
 
     @app.get('/api/feed')
     def feed():

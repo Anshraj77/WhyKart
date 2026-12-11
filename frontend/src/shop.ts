@@ -36,7 +36,9 @@ export function writeStored<T>(key: string, value: T, browserSession = false) {
   try { (browserSession ? sessionStorage : localStorage).setItem(key, JSON.stringify(value)); } catch { /* Optional browser state. */ }
 }
 
-export function historyKey(profileKey?: string) { return `whykart-viewed:${profileKey || 'guest'}`; }
+export function historyKey(profileKey?: string, username?: string | null) {
+  return `whykart-viewed:${username ? `${username}:` : ''}${profileKey || 'guest'}`;
+}
 
 export function markedPriceFor(item: Product) {
   const snapshotAmount = Math.round((item.launch_details?.retailer_marked?.amount_inr ?? 0) * 100);

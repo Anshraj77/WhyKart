@@ -43,13 +43,14 @@ export function Modal({ open, close, title, className, children }: {
 
 type Shopping = {
   profile: Profile | null; location: DeliveryLocation; market?: MarketPreview; busy: boolean;
+  showPrices: boolean;
   cartIds: string[]; wishlist: Product[];
   add: (item: Product) => void; save: (item: Product) => void;
   buy: (item: Product) => void; pickLocation: () => void;
 };
 
 export const ShopContext = createContext<Shopping>({
-  profile: null, location: defaultLocation, busy: false, cartIds: [], wishlist: [],
+  profile: null, location: defaultLocation, busy: false, showPrices: true, cartIds: [], wishlist: [],
   add: () => {}, save: () => {}, buy: () => {}, pickLocation: () => {},
 });
 
@@ -57,6 +58,8 @@ export function useShopping() { return useContext(ShopContext); }
 export function signInLink() { return `/login?continue=${encodeURIComponent(location.pathname + location.search)}`; }
 
 export function PriceBlock({ item }: { item: Product }) {
+  const { showPrices } = useShopping();
+  if (!showPrices) return null;
   const marked = markedPriceFor(item);
   const kind = item.launch_details?.price_kind;
   return <div className="product-price">
@@ -79,7 +82,7 @@ export function WishlistButton({ item }: { item: Product }) {
 
 export function openProduct(item: Product, profile: Profile | null) {
   if (profile && item.reasons?.length) {
-    writeStored('whykart-served-reasons', { id: item.product_id, profileKey: profile.profile_key, reasons: item.reasons }, true);
+    writeStored('whykart-served-reasons', { id: item.product_id, profileKey: profile.profile_key, username: profile.username, reasons: item.reasons }, true);
   } else {
     writeStored('whykart-served-reasons', null, true);
   }

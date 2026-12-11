@@ -10,6 +10,7 @@ from .runtime import PRODUCT_FIELDS, product, query
 
 DEPARTMENT = "lower(split_part(category_code, '.', 1))"
 PAGE_SIZE = 24
+MAX_PAGE_SIZE = 96
 PRICE_ORDERS = {'price-asc': ('ASC', '>', 1), 'price-desc': ('DESC', '<', -1)}
 OFFER_BUDGETS = {'festival': (10000, 99900), 'under-500': (10000, 49999), '500-999': (50000, 99900)}
 # These bands fall below the legacy demo price cap. PostgreSQL rounds positive ties up,
@@ -59,6 +60,10 @@ def catalog_routes(engine, secret_key, *, hosted=False):
         budget = request.args.get('budget', '')
         sort = request.args.get('sort', '')
         token = request.args.get('cursor')
+        raw_limit = request.args.get('limit', str(PAGE_SIZE))
+        if len(raw_limit) > 2 or not raw_limit.isascii() or not raw_limit.isdigit() or not 1 <= int(raw_limit) <= MAX_PAGE_SIZE:
+            raise ValueError('Choose a page size between 1 and 96.')
+        page_size = int(raw_limit)
         if len(search) > 120 or '\0' in search:
             raise ValueError('Enter a search of up to 120 characters.')
         if len(department) > 120 or '\0' in department:
@@ -72,7 +77,7 @@ def catalog_routes(engine, secret_key, *, hosted=False):
 
         terms = search.split()
         filters = []
-        params = {'limit': PAGE_SIZE + 1}
+        params = {'limit': page_size + 1}
         if terms:
             filters.append('''NOT EXISTS (SELECT 1 FROM unnest(CAST(:terms AS text[])) AS words(term)
                 WHERE strpos(lower(concat_ws(' ', source_product_id, category_code, category_id, brand, display_name,
@@ -90,6 +95,7 @@ def catalog_routes(engine, secret_key, *, hosted=False):
         if budget:
             filters.append(OFFER_FILTER)
             params['min_minor'], params['max_minor'] = OFFER_BUDGETS[budget]
+        count_where = 'WHERE ' + ' AND '.join(filters) if filters else ''
 
         if sort:
             direction, operator, unverified_rank = PRICE_ORDERS[sort]
@@ -121,18 +127,19 @@ def catalog_routes(engine, secret_key, *, hosted=False):
 
         where = 'WHERE ' + ' AND '.join(filters) if filters else ''
         with engine.connect() as connection:
+            total = query(connection, f'SELECT count(*) FROM products {count_where}', **params).scalar_one()
             rows = query(connection, f'SELECT {PRODUCT_FIELDS} FROM products {where} ORDER BY {order} LIMIT :limit',
                          **params).mappings().all()
         next_cursor = None
-        if len(rows) > PAGE_SIZE:
-            last = rows[PAGE_SIZE - 1]
+        if len(rows) > page_size:
+            last = rows[page_size - 1]
             if sort:
                 group = 0 if budget or last['launch_details'] is not None else unverified_rank
                 next_cursor = cursors.dumps([sort, search, department, collection, budget, group,
                                              str(last['historical_price']), last['id']])
             else:
                 next_cursor = str(last['id'])
-        return {'items': [product(row) for row in rows[:PAGE_SIZE]], 'next_cursor': next_cursor}
+        return {'items': [product(row) for row in rows[:page_size]], 'next_cursor': next_cursor, 'total': total}
 
     @routes.get('/products/<identifier>')
     def product_detail(identifier):

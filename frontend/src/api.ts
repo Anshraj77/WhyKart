@@ -30,6 +30,7 @@ type Interest = { category: string; label: string } & (
 );
 
 export type Profile = {
+  username?: string | null;
   gift_mode: boolean;
   profile_key: string;
   scope_token: string;
@@ -37,7 +38,7 @@ export type Profile = {
   interests: Interest[];
 };
 
-export type Page = { items: Product[]; next_cursor: string | null };
+export type Page = { items: Product[]; next_cursor: string | null; total?: number };
 export type OfferPreview = { items: Product[]; starting_amount_minor: number | null };
 export type MarketPreview = {
   as_of: string;

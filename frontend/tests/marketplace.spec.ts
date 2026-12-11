@@ -40,7 +40,7 @@ test('desktop facets show exact matching results and a card can be saved or adde
   await page.goto('/search?collection=laptops');
   const filters = page.getByRole('complementary', { name: 'Shopping filters' });
   await filters.getByRole('checkbox', { name: 'HP', exact: true }).check();
-  await expect(page.getByText('1–1 of 1 results')).toBeVisible();
+  await expect(page.getByText('1 product', { exact: true })).toBeVisible();
   const card = page.locator('.card');
   await expect(card).toHaveCount(1);
   await expect(card.getByRole('heading')).toHaveText('HP Laptop 15-fd0624TU');

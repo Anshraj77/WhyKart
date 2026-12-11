@@ -18,6 +18,8 @@ python -m backend.catalog_load --hosted
 
 To keep an approved full catalog in the same database, run `python -m backend.catalog_load --seed data/local/catalog.jsonl` with the direct connection. This adds or updates products by source and source product ID. It preserves existing rows and IDs. Check the source terms before publishing the historical listings. Set `WHYKART_CATALOG_MODE=full` and `VITE_WHYKART_CATALOG_MODE=full` for the deployment to show the full storefront, including curated listings, while keeping hosted session and metrics protections. [Catalog provenance](catalog.md)
 
+Apply `python -m alembic upgrade head` with the direct PostgreSQL URL before deploying code that uses registered accounts. Registration and sign-in require Redis for login throttling. Registered accounts use nicknames and passwords, so there is no email recovery flow in the demo.
+
 The production Vercel deployment runs `backend.consumer` as a daemon in `iad1` with the same demo PostgreSQL and Redis stores. Its blocking TCP reads wake when events arrive. It uses a longer wait and runs stream maintenance less often to reduce Redis command usage while idle. Daemons start when a deployment is promoted to production. Run `python -m backend.consumer` separately for local development. [Vercel Daemons](https://vercel.com/docs/daemons)
 
 Vercel takes an environment variable snapshot for each deployment. After changing Production variables, build a new Production deployment. A deployment marked `Ready` has finished building. Check its API before sending the public domain to it, especially if the domain currently points to an earlier build.

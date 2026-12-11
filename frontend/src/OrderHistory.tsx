@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, type OrderHistoryPage } from './api';
 import { demoPrice } from './ProductMedia';
+import { useShopping } from './MarketplaceUI';
 
 const orderDate = new Intl.DateTimeFormat('en-IN', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata',
@@ -12,6 +13,7 @@ function historyLink(cursor?: string) {
 }
 
 export function OrderHistory() {
+  const { showPrices } = useShopping();
   const cursor = new URLSearchParams(location.search).get('orderCursor');
   const endpoint = cursor ? `/checkout?${new URLSearchParams({ cursor })}` : '/checkout';
   const [result, setResult] = useState<{ data?: OrderHistoryPage; failed?: boolean }>({});
@@ -47,7 +49,7 @@ export function OrderHistory() {
             <span>{order.item_count} {order.item_count === 1 ? 'item' : 'items'}</span>
           </div>
         </div>
-        <strong className="order-history-price">{demoPrice(order.amount_minor)}</strong>
+        {showPrices && <strong className="order-history-price">{demoPrice(order.amount_minor)}</strong>}
         <a href={`/checkout/${order.order_id}/confirmation`}>View receipt</a>
       </li>)}</ul>}
     {(cursor || result.data?.next_cursor) && <nav aria-label="Order history pages" className="order-history-pages">

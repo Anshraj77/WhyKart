@@ -1,7 +1,7 @@
 import { Icon, useShopping } from './MarketplaceUI';
 import { OrderHistory } from './OrderHistory';
 
-export function MyAccount({ pending, onSignIn }: { pending: boolean; onSignIn: () => void }) {
+export function MyAccount({ pending, onSignIn, onSignOut }: { pending: boolean; onSignIn: () => void; onSignOut: () => void }) {
   const { profile, location, pickLocation, wishlist } = useShopping();
   return <div className="account-page">
     <header className="account-heading">
@@ -14,11 +14,15 @@ export function MyAccount({ pending, onSignIn }: { pending: boolean; onSignIn: (
       <section className="account-panel" aria-labelledby="account-details-title">
         <h2 id="account-details-title">Account details</h2>
         <dl className="account-details">
-          <div><dt>Name</dt><dd>Demo shopper</dd></div>
-          <div><dt>Account type</dt><dd>WhyKart demo</dd></div>
+          <div><dt>{profile.username ? 'Username' : 'Name'}</dt><dd>{profile.username || 'Demo shopper'}</dd></div>
+          <div><dt>Account type</dt><dd>{profile.username ? 'Registered account' : 'WhyKart demo'}</dd></div>
           <div><dt>Delivery area</dt><dd>{location.city} {location.pincode}</dd></div>
         </dl>
-        <button className="secondary" type="button" onClick={pickLocation}>Change delivery location</button>
+        <div className="account-actions">
+          <button className="secondary" type="button" onClick={pickLocation}>Change delivery location</button>
+          {profile.username ? <button className="secondary" type="button" disabled={pending} onClick={onSignOut}>Sign out</button>
+            : <a className="button secondary" href="/login?continue=%2Faccount">Sign in or create an account</a>}
+        </div>
       </section>
       <OrderHistory />
       <section className="account-panel account-settings" aria-labelledby="account-settings-title">
@@ -33,9 +37,11 @@ export function MyAccount({ pending, onSignIn }: { pending: boolean; onSignIn: (
         </ul>
       </section>
     </div> : <section className="account-panel account-sign-in" aria-labelledby="account-sign-in-title">
-      <h2 id="account-sign-in-title">Start a demo session</h2>
-      <p>Create a demo account without entering personal information.</p>
-      <button type="button" disabled={pending} onClick={onSignIn}>Start demo</button>
+      <h2 id="account-sign-in-title">Sign in or start a demo</h2>
+      <p>Sign in to save preferences and demo orders to your account.</p>
+      <div className="account-actions"><a className="button" href="/login?continue=%2Faccount">Sign in</a>
+        <a className="button secondary" href="/login?mode=register&continue=%2Faccount">Create account</a>
+        <button className="secondary" type="button" disabled={pending} onClick={onSignIn}>Start demo</button></div>
     </section>}
   </div>;
 }

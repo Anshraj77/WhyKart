@@ -82,7 +82,8 @@ export function Storefront({ startingAmount, signedIn, market, marketError, hide
   const { profile } = useShopping();
   const [featured, setFeatured] = useState<{ computers: Product[]; appliances: Product[]; related: Product[]; category?: string }>();
   const [feedResponse, setFeedResponse] = useState<{ key: string; revision: number; items: Product[]; unavailable?: boolean }>();
-  const viewed = readStored<Product[]>(historyKey(profile?.profile_key), [], true);
+  const { showPrices } = useShopping();
+  const viewed = readStored<Product[]>(historyKey(profile?.profile_key, profile?.username), [], true);
   const category = viewed[0]?.category_code || undefined;
   const key = profile?.profile_key;
   const scope = profile?.scope_token;
@@ -150,8 +151,8 @@ export function Storefront({ startingAmount, signedIn, market, marketError, hide
       <ProductRail title="Recently viewed" items={viewed} hide={hide} compact />
     </div>
   </>;
-  if (fictionalCatalog) return <>{discovery}<ProductRail title="Demo picks under ₹1,000"
-    items={budgetPicks || []} hide={hide} href="/offers" />{children}</>;
+  if (fictionalCatalog) return <>{discovery}{showPrices && <ProductRail title="Demo picks under ₹1,000"
+    items={budgetPicks || []} hide={hide} href="/offers" />}{children}</>;
 
   return <>{discovery}
     <section className="home-promotions" aria-labelledby="home-promotions-title">
@@ -162,23 +163,24 @@ export function Storefront({ startingAmount, signedIn, market, marketError, hide
       <h2 className="storefront-section-title" id="catalog-edits-title">Browse collections</h2>
       <div className="browse-tiles">
         <BrowseTile title="Mobile picks" href="/search?collection=mobiles" items={mobileItems} />
-        <BrowseTile title={budgetComputers.length ? 'Deals in computers' : 'Shop laptops'}
-          href={budgetComputers.length ? '/offers?department=computers' : '/search?collection=laptops'} items={budgetComputers.length ? budgetComputers : computerItems} />
-        <BrowseTile title="Appliances under ₹500" href="/offers?department=appliances&budget=under-500" items={appliances} />
+        <BrowseTile title={showPrices && budgetComputers.length ? 'Deals in computers' : 'Shop laptops'}
+          href={showPrices && budgetComputers.length ? '/offers?department=computers' : '/search?collection=laptops'} items={showPrices && budgetComputers.length ? budgetComputers : computerItems} />
+        <BrowseTile title={showPrices ? 'Appliances under ₹500' : 'Shop appliances'}
+          href={showPrices ? '/offers?department=appliances&budget=under-500' : '/search?department=appliances'} items={showPrices ? appliances : []} />
         <BrowseTile title="Home & accessories" href="/search?collection=everyday" items={everyday} />
       </div>
     </section>
-    {featuredOffer && <section className="daily-deal" aria-label="Deal of the day">
+    {showPrices && featuredOffer && <section className="daily-deal" aria-label="Deal of the day">
       <div><p className="eyebrow">Deal of the day</p><h2>{featuredOffer.title}</h2>
         <p>{featuredOffer.brand} · Advertised offer deadline</p></div>
       <Countdown date={featuredOffer.expires_on!} /><a href={featuredOffer.source_url} className="button amber">View deal terms</a>
     </section>}
-    <ProductRail title="Picks in the featured offer" items={dealItems} hide={hide} />
+    {showPrices && <ProductRail title="Picks in the featured offer" items={dealItems} hide={hide} />}
     <ProductRail title={category ? `Because you viewed ${productTitle(viewed[0])}` : 'Continue browsing'}
       items={related} hide={hide} href={category ? `/search?q=${encodeURIComponent(category)}` : '/search'} />
     {department && <ProductRail title={`Popular in ${departmentLabel(department)}`}
       items={popular.filter((item) => item.category_code?.startsWith(`${department}.`))} hide={hide} href={`/search?department=${department}`} />}
-    <section className="market-section" id="market-offers" aria-labelledby="market-title">
+    {showPrices && <section className="market-section" id="market-offers" aria-labelledby="market-title">
       <div className="shelf-heading"><div><h2 id="market-title">Market offers</h2>
         <p className="market-note">Retailer offers in India. Eligibility and availability vary by store.</p></div></div>
       {marketError ? <p role="status">Market updates are temporarily unavailable.</p>
@@ -194,7 +196,7 @@ export function Storefront({ startingAmount, signedIn, market, marketError, hide
             <a href={offer.source_url}>View offer terms</a>
           </div>
         </article>)}</div>}
-    </section>
+    </section>}
     <div className="release-layout">
       <section className="market-section market-arrivals" id="new-arrivals" aria-labelledby="arrivals-title">
         <h2 id="arrivals-title">New this week</h2>
@@ -217,14 +219,14 @@ export function Storefront({ startingAmount, signedIn, market, marketError, hide
         </article>)}</div> : <p>No upcoming launch dates in this update.</p>}
       </section>
     </div>
-    <section className="festival-shelf" aria-labelledby="festival-picks">
+    {showPrices && <section className="festival-shelf" aria-labelledby="festival-picks">
       <div className="shelf-heading">
         <div><h2 id="festival-picks">Festival offers by price</h2>
           <BudgetNav href={(budget) => budget === 'festival' ? '/offers' : `/offers?budget=${budget}`} /></div>
         <a href="/offers">See all festival offers</a>
       </div>
       {budgetPicks?.length ? <ProductRail title="Festival picks" items={budgetPicks} hide={hide} href="/offers" /> : children}
-    </section>
+    </section>}
     {market?.collections.filter((shelf) => shelf.items.length).map((shelf) => <section className="market-section"
       key={shelf.id} aria-labelledby={`shelf-${shelf.id}`}>
       <div className="shelf-heading collection-heading"><h2 id={`shelf-${shelf.id}`}>{shelf.title}</h2>
