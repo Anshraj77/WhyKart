@@ -77,9 +77,22 @@ export async function api<T>(path: string, body?: object, signal?: AbortSignal):
   const response = await fetch(`/api${path}`, body ? {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   } : { signal });
-  const data = await response.json().catch(() => ({}));
+  const data = await response.json().catch((error) => {
+    if (signal?.aborted) throw error;
+    return {};
+  });
   if (!response.ok) throw new ApiError(response.status, data.error || 'Could not reach WhyKart. Try again shortly.');
   return data;
+}
+
+export async function fetchCatalogPage(path: string, signal: AbortSignal): Promise<Page> {
+  const fetchPage = () => api<Page>(path, undefined, AbortSignal.any([signal, AbortSignal.timeout(12_000)]));
+  try {
+    return await fetchPage();
+  } catch (error) {
+    if (signal.aborted || (error instanceof ApiError && error.status < 500)) throw error;
+    return fetchPage();
+  }
 }
 
 type EventType = 'impression' | 'view' | 'dwell' | 'click' | 'cart_add' | 'demo_purchase' | 'skip';

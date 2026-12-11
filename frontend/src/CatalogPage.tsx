@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, track, type Page, type Product } from './api';
+import { api, fetchCatalogPage, track, type Page, type Product } from './api';
 import { FilterChips, FilterSidebar, noFacets, useCatalogInventory, type Facets } from './FilterSidebar';
 import { Cards, useShopping } from './MarketplaceUI';
 import { BudgetNav } from './Storefront';
@@ -48,14 +48,15 @@ export function CatalogPage({ filters, departments, offers = false, storefront =
   const [response, setResponse] = useState<{ endpoint: string; revision: number; refresh: number; data?: Page; error?: string }>();
   useEffect(() => {
     const controller = new AbortController();
-    api<Page>(endpoint, undefined, controller.signal).then((data) => setResponse({ endpoint, revision, refresh, data }))
+    const request = feed ? api<Page>(endpoint, undefined, controller.signal) : fetchCatalogPage(endpoint, controller.signal);
+    request.then((data) => setResponse({ endpoint, revision, refresh, data }))
       .catch((error: Error) => {
         if (!controller.signal.aborted) setResponse({ endpoint, revision, refresh, error: error.message });
       });
     return () => controller.abort();
-  }, [endpoint, revision, refresh]);
+  }, [endpoint, revision, refresh, feed]);
   const current = response?.endpoint === endpoint && response.revision === revision && response.refresh === refresh ? response : undefined;
-  const inventory = useCatalogInventory(filters, !feed && (!storefront || showAll));
+  const inventory = useCatalogInventory(filters, !feed && (!storefront || showAll) && !!current?.data);
   const clientFiltered = !storefront && !feed && (filters.sort === 'newest' || !!facets.brands.length || !!facets.category
     || facets.maxPrice != null || facets.discounted);
   const local = clientFiltered || showAll;
@@ -67,7 +68,9 @@ export function CatalogPage({ filters, departments, offers = false, storefront =
   )) : undefined;
   if (filters.sort === 'newest' && matching) matching.sort((a, b) =>
     (b.launch_details?.released_on || '').localeCompare(a.launch_details?.released_on || ''));
-  const items = local ? (inventory?.complete ? (showAll ? matching : matching?.slice(localPage * pageSize, (localPage + 1) * pageSize)) : undefined) : current?.data?.items;
+  const items = showAll && !clientFiltered ? matching ?? current?.data?.items
+    : local ? (inventory?.complete ? (showAll ? matching : matching?.slice(localPage * pageSize, (localPage + 1) * pageSize)) : undefined)
+      : current?.data?.items;
   const scope = profile?.scope_token;
   const viewedIds = items?.slice(0, pageSize).map((item) => item.product_id).join(',');
   useEffect(() => { if (scope && viewedIds) for (const id of viewedIds.split(',')) track('impression', id, scope); }, [scope, viewedIds]);
@@ -119,6 +122,8 @@ export function CatalogPage({ filters, departments, offers = false, storefront =
       {offers && showPrices && <div className="offer-filter"><BudgetNav selected={filters.budget} href={(budget) => href({ budget })} />
         <p>Festival picks use the price shown in your demo cart.</p></div>}
       {local && <FilterChips facets={facets} onChange={changeFacets} />}
+      {showAll && !inventory?.complete && !error && <p role="status" className="results-count">
+        Loading all products{items?.length ? ` · ${items.length.toLocaleString('en-IN')} loaded` : ''}…</p>}
       {error ? <div className="state" role="alert"><p>{error}</p>
         {feed ? <button onClick={reload}>Reload</button> : <a className="button" href={href({})}>Reload results</a>}</div>
         : !items ? <div className="skeleton-grid" role="status" aria-label={showAll ? 'Loading all products' : 'Loading products'}>{[0, 1, 2, 3].map((n) => <div key={n} />)}</div>

@@ -79,10 +79,9 @@ export function Storefront({ startingAmount, signedIn, market, marketError, hide
   startingAmount?: number | null; signedIn: boolean; market?: MarketPreview; marketError?: string;
   hide: (item: Product) => void; budgetPicks?: Product[]; revision: number; children?: ReactNode;
 }) {
-  const { profile } = useShopping();
+  const { profile, showPrices } = useShopping();
   const [featured, setFeatured] = useState<{ computers: Product[]; appliances: Product[]; related: Product[]; category?: string }>();
   const [feedResponse, setFeedResponse] = useState<{ key: string; revision: number; items: Product[]; unavailable?: boolean }>();
-  const { showPrices } = useShopping();
   const viewed = readStored<Product[]>(historyKey(profile?.profile_key, profile?.username), [], true);
   const category = viewed[0]?.category_code || undefined;
   const key = profile?.profile_key;
@@ -91,15 +90,15 @@ export function Storefront({ startingAmount, signedIn, market, marketError, hide
     const controller = new AbortController();
     const request = (path: string) => api<Page>(path, undefined, controller.signal);
     const related = category ? request(`/products?${new URLSearchParams({ search: category })}`) : Promise.resolve(undefined);
-    Promise.allSettled([request('/products?department=computers&budget=festival'),
-      request('/products?department=appliances&budget=under-500'), related])
+    Promise.allSettled([showPrices ? request('/products?department=computers&budget=festival') : Promise.resolve(undefined),
+      showPrices ? request('/products?department=appliances&budget=under-500') : Promise.resolve(undefined), related])
       .then(([computers, appliances, relatedPage]) => {
         if (controller.signal.aborted) return;
         const items = (result: PromiseSettledResult<Page | undefined>) => result.status === 'fulfilled' ? result.value?.items || [] : [];
         setFeatured({ computers: items(computers), appliances: items(appliances), related: items(relatedPage), category });
       });
     return () => controller.abort();
-  }, [category]);
+  }, [category, showPrices]);
   useEffect(() => {
     if (!key) return;
     const controller = new AbortController();

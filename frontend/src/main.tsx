@@ -288,7 +288,7 @@ function App() {
   const signIn = <SignIn pending={pending} onDemo={() => void login()}
     onAccount={(action, username, password) => void login(action, { username, password })} />;
   let content: ReactNode;
-  if (loading) content = <p className="state" role="status">Loading WhyKart…</p>;
+  if (loading && !showStorefront && path !== '/search' && !onOffers) content = <p className="state" role="status">Loading WhyKart…</p>;
   else if (path === '/login') content = profile?.username ? <p className="state">You are signed in as {profile.username}. <a href="/account">My Account</a></p> : signIn;
   else if (path.startsWith('/products/')) {
     const id = path.split('/')[2];

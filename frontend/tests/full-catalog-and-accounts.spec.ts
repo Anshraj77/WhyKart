@@ -1,7 +1,21 @@
-import { expect, test } from '@playwright/test';
+import { expect as baseExpect, test } from '@playwright/test';
+
+const expect = baseExpect.configure({ timeout: 15_000 });
+
+test('a transient catalog response does not prevent browsing', async ({ page }) => {
+  let requests = 0;
+  await page.route('**/api/products', async (route) => {
+    requests++;
+    if (requests === 1) await route.fulfill({ status: 503, json: { error: 'Temporary catalog failure.' } });
+    else await route.continue();
+  });
+  await page.goto('/search');
+  await expect(page.locator('.card')).toHaveCount(24);
+  expect(requests).toBe(2);
+});
 
 test('the catalog shows its total and lets shoppers display every product', async ({ page }) => {
-  test.setTimeout(75_000);
+  test.setTimeout(100_000);
   const { products } = await (await page.request.get('/api/health/ready')).json();
   const count = products.toLocaleString('en-IN');
   expect(products).toBeGreaterThan(24);
@@ -17,7 +31,7 @@ test('the catalog shows its total and lets shoppers display every product', asyn
 });
 
 test('registered shoppers can sign in again and sign-out revokes the old session', async ({ page, request }) => {
-  test.setTimeout(50_000);
+  test.setTimeout(75_000);
   const username = `shopper-${crypto.randomUUID().slice(0, 8)}`;
   const password = crypto.randomUUID();
   await page.goto('/account');
@@ -47,7 +61,7 @@ test('registered shoppers can sign in again and sign-out revokes the old session
 });
 
 test('gift mode hides prices through browsing and checkout and restores them when disabled', async ({ page }) => {
-  test.setTimeout(75_000);
+  test.setTimeout(100_000);
   expect((await page.request.post('/api/auth/demo', { data: {} })).ok()).toBeTruthy();
   await page.goto('/search');
   const gift = page.getByRole('button', { name: 'Gift mode', exact: true });

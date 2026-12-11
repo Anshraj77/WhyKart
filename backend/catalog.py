@@ -10,7 +10,7 @@ from .runtime import PRODUCT_FIELDS, product, query
 
 DEPARTMENT = "lower(split_part(category_code, '.', 1))"
 PAGE_SIZE = 24
-MAX_PAGE_SIZE = 96
+MAX_PAGE_SIZE = 384
 PRICE_ORDERS = {'price-asc': ('ASC', '>', 1), 'price-desc': ('DESC', '<', -1)}
 OFFER_BUDGETS = {'festival': (10000, 99900), 'under-500': (10000, 49999), '500-999': (50000, 99900)}
 # These bands fall below the legacy demo price cap. PostgreSQL rounds positive ties up,
@@ -61,8 +61,8 @@ def catalog_routes(engine, secret_key, *, hosted=False):
         sort = request.args.get('sort', '')
         token = request.args.get('cursor')
         raw_limit = request.args.get('limit', str(PAGE_SIZE))
-        if len(raw_limit) > 2 or not raw_limit.isascii() or not raw_limit.isdigit() or not 1 <= int(raw_limit) <= MAX_PAGE_SIZE:
-            raise ValueError('Choose a page size between 1 and 96.')
+        if len(raw_limit) > 3 or not raw_limit.isascii() or not raw_limit.isdigit() or not 1 <= int(raw_limit) <= MAX_PAGE_SIZE:
+            raise ValueError(f'Choose a page size between 1 and {MAX_PAGE_SIZE}.')
         page_size = int(raw_limit)
         if len(search) > 120 or '\0' in search:
             raise ValueError('Enter a search of up to 120 characters.')

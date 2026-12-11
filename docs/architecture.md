@@ -29,7 +29,7 @@ flowchart TD
 - Stamp gift context when the action occurs and keep it on retries after the shopper changes modes. Both the profile update and training export check that context. Any gift-session personalization uses isolated session state. Regular interest overrides take precedence over inferred weights. Delete and reset need persistent suppression or cutoff state so stale events cannot restore an interest.
 - My Account and Returns & orders share the authenticated order history from `GET /api/checkout`. It reads completed receipts from PostgreSQL for the active demo shopper and limits each page with an account-scoped cursor. Delivery area and wishlist use the existing browser settings.
 - Registered accounts attach a normalized nickname and salted scrypt hash to the existing shopper ID. Login issues a signed cookie with a random token whose hash and expiry live in PostgreSQL. Sign-out revokes that token. Redis limits registration and login attempts with expiring counters keyed by digests.
-- The catalog returns the matching count independent of its page cursor. The storefront fetches at most 96 rows per request for **Show all**. Gift-mode price visibility follows the active profile. Checkout retains its server-calculated demo totals while the storefront hides prices.
+- The catalog returns the matching count independent of its page cursor. The storefront fetches at most 384 rows per request for **Show all** and displays them as they load. Gift-mode price visibility follows the active profile. Checkout retains its server-calculated demo totals while the storefront hides prices.
 
 ## Data model
 

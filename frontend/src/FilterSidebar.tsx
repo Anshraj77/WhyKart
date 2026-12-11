@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, type Page, type Product } from './api';
+import { fetchCatalogPage, type Page, type Product } from './api';
 import { Icon, Modal, useShopping } from './MarketplaceUI';
 import { demoPrice } from './ProductMedia';
 import { catalogUrl, departmentLabel, type CatalogFilters } from './shop';
@@ -9,7 +9,7 @@ export const noFacets: Facets = { brands: [], category: '', maxPrice: null, disc
 
 export function useCatalogInventory(filters: CatalogFilters, enabled: boolean) {
   const catalogPath = catalogUrl({ ...filters, cursor: '' }, '/products');
-  const path = enabled ? `${catalogPath}${catalogPath.includes('?') ? '&' : '?'}limit=96` : null;
+  const path = enabled ? `${catalogPath}${catalogPath.includes('?') ? '&' : '?'}limit=384` : null;
   const [state, setState] = useState<{ path: string; items: Product[]; complete: boolean; error?: string }>();
   useEffect(() => {
     if (!path) return;
@@ -24,13 +24,11 @@ export function useCatalogInventory(filters: CatalogFilters, enabled: boolean) {
           if (visited.has(cursor)) throw new Error('The catalog changed. Refresh to recalculate results.');
           if (cursor) search.searchParams.set('cursor', cursor);
           visited.add(cursor);
-          const page: Page = await api<Page>(search.pathname + search.search, undefined, controller.signal);
+          const page: Page = await fetchCatalogPage(search.pathname + search.search, controller.signal);
           products.push(...page.items);
           cursor = page.next_cursor;
           if (controller.signal.aborted) return;
-          if (visited.size === 1 || !cursor || visited.size % 4 === 0) {
-            setState({ path: path!, items: products.slice(), complete: !cursor });
-          }
+          setState({ path: path!, items: products.slice(), complete: !cursor });
         } while (cursor);
       } catch (error) {
         if (!controller.signal.aborted) setState({ path: path!, items: products, complete: false, error: (error as Error).message });
